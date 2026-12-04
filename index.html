@@ -2088,9 +2088,7 @@
     function toggleSalarySection() {
       const bodyEl = document.getElementById('salaryEstimatorBody');
       const currentlyOpen = bodyEl && bodyEl.style.display !== 'none';
-      const nextOpen = !currentlyOpen;
-      applySalaryVisibility(nextOpen);
-      try { localStorage.setItem(SALARY_OPEN_KEY, nextOpen ? '1' : '0'); } catch (e) {}
+      applySalaryVisibility(!currentlyOpen);
     }
 
     function applyExpenseSubVisibility(isOpen) {
@@ -2104,9 +2102,7 @@
     function toggleExpenseSubSection() {
       const bodyEl = document.getElementById('monthlyExpenseSubBody');
       const currentlyOpen = bodyEl && bodyEl.style.display !== 'none';
-      const nextOpen = !currentlyOpen;
-      applyExpenseSubVisibility(nextOpen);
-      try { localStorage.setItem(EXPENSE_SUB_OPEN_KEY, nextOpen ? '1' : '0'); } catch (e) {}
+      applyExpenseSubVisibility(!currentlyOpen);
     }
 
     function applyStaffSummaryVisibility(isOpen) {
@@ -2120,9 +2116,22 @@
     function toggleStaffSummarySection() {
       const bodyEl = document.getElementById('staffSummaryBody');
       const currentlyOpen = bodyEl && bodyEl.style.display !== 'none';
-      const nextOpen = !currentlyOpen;
-      applyStaffSummaryVisibility(nextOpen);
-      try { localStorage.setItem(STAFF_SUMMARY_OPEN_KEY, nextOpen ? '1' : '0'); } catch (e) {}
+      applyStaffSummaryVisibility(!currentlyOpen);
+    }
+
+    function resetToInitialHomeView() {
+      applySalaryVisibility(false);
+      applyExpenseSubVisibility(false);
+      applyStaffSummaryVisibility(false);
+      document.querySelectorAll('#staffSummaryContainer .collapse.show').forEach(el => {
+        el.classList.remove('show');
+      });
+      [editModal, holidayModal, internetPlanModal, expenseModal, apiSettingsModal].forEach(m => {
+        if (m && typeof m.hide === 'function') {
+          try { m.hide(); } catch (e) {}
+        }
+      });
+      switchTab('calendar');
     }
 
     function loadSalarySettings() {
@@ -2140,14 +2149,11 @@
             document.getElementById('slfDeductionAmount').value = parsed.slfAmount;
           }
         }
-        applySalaryVisibility(localStorage.getItem(SALARY_OPEN_KEY) === '1');
-        applyExpenseSubVisibility(localStorage.getItem(EXPENSE_SUB_OPEN_KEY) === '1');
-        applyStaffSummaryVisibility(localStorage.getItem(STAFF_SUMMARY_OPEN_KEY) === '1');
-      } catch (e) {
-        applySalaryVisibility(false);
-        applyExpenseSubVisibility(false);
-        applyStaffSummaryVisibility(false);
-      }
+        localStorage.removeItem(SALARY_OPEN_KEY);
+        localStorage.removeItem(EXPENSE_SUB_OPEN_KEY);
+        localStorage.removeItem(STAFF_SUMMARY_OPEN_KEY);
+      } catch (e) {}
+      resetToInitialHomeView();
     }
 
     function saveSalarySettings() {
@@ -2499,6 +2505,12 @@
       // แสดงข้อมูลแคชทันทีถ้ามี แล้วค่อยซิงค์จากเซิร์ฟเวอร์
       loadCachedBundle();
       loadData();
+    });
+
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) {
+        resetToInitialHomeView();
+      }
     });
 
     function updateShiftRate() {
