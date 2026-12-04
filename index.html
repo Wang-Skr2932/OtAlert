@@ -115,6 +115,8 @@
     .card {
       border-radius: 16px;
       border: none;
+      border-left: 5px solid var(--primary-color);
+      border-bottom: 3px solid var(--soft-tint-border);
       box-shadow: 0 4px 12px var(--card-shadow);
       background-color: #ffffff;
       color: var(--text-main);
@@ -527,8 +529,14 @@
         </div>
         <div class="d-flex align-items-center gap-1 flex-shrink-0">
           <select id="themeSelector" class="form-select form-select-sm w-auto bg-white text-dark border-0 fw-semibold shadow-sm" style="font-size: 0.7rem; padding-right: 1.35rem;" title="เลือกธีมสีพื้นหลัง" onchange="onThemeSelectChange()">
-            <option value="PLUM_LAVENDER">💜 ม่วงพลัม</option>
-            <option value="AUTO_DAY">🔄 ตามวัน</option>
+            <option value="AUTO_DAY">🔄 ตามวัน (ออโต้)</option>
+            <option value="SUN_RED">❤️ อาทิตย์ (แดง)</option>
+            <option value="MON_YELLOW">💛 จันทร์ (เหลือง)</option>
+            <option value="TUE_MAGENTA">🩷 อังคาร (บานเย็น)</option>
+            <option value="WED_GREEN">💚 พุธ (เขียวมะกอก)</option>
+            <option value="THU_ORANGE">🧡 พฤหัส (ส้ม)</option>
+            <option value="FRI_BLUE">💙 ศุกร์ (ฟ้าสดใส)</option>
+            <option value="PLUM_LAVENDER">💜 เสาร์ (ม่วงพลัม)</option>
             <option value="MINT_TEAL">🌿 มิ้นต์–ทีล</option>
             <option value="SKY_BLUE">🩵 ฟ้าพาสเทล</option>
             <option value="ROSE_PEACH">🌸 ชมพูพีช</option>
@@ -1376,8 +1384,188 @@
     // --- Theme Config ---
     const THEME_STORAGE_KEY = 'dutyAppSelectedTheme';
     const THEMES = {
+      SUN_RED: {
+        label: 'แดงทับทิม (วันอาทิตย์)',
+        themeColor: '#991B1B',
+        bgPage: '#FEF5F5',
+        textMain: '#581111',
+        headerGrad: 'linear-gradient(135deg, #991B1B, #DC2626)',
+        headerShadow: 'rgba(153, 27, 27, 0.22)',
+        cardShadow: 'rgba(153, 27, 27, 0.06)',
+        primary: '#C81E1E',
+        primaryHover: '#991B1B',
+        primaryShadow: 'rgba(200, 30, 30, 0.25)',
+        softBg: '#FEE2E2',
+        softBorder: '#FCA5A5',
+        salaryBg: 'linear-gradient(135deg, #FFF8F8 0%, #FEE2E2 100%)',
+        salaryBorder: '#FECACA',
+        salaryBadgeBg: '#7F1D1D',
+        salaryBadgeText: '#FECACA',
+        staffCardBg: 'linear-gradient(135deg, #ffffff 60%, #FEF2F2 100%)',
+        staffBadgeBg: '#FEE2E2',
+        staffBadgeText: '#991B1B',
+        staffBadgeBorder: '#FCA5A5',
+        calThBorder: '#991B1B',
+        calDayBorder: '#F5C2C2',
+        calTodayBg: '#FEE2E2',
+        calDutyBg: '#FFF7F7',
+        calDutyBorder: '#FECACA',
+        navText: '#FEE2E2',
+        navActive: '#FCA5A5',
+        navShadow: 'rgba(153, 27, 27, 0.2)'
+      },
+      MON_YELLOW: {
+        label: 'เหลืองทอง (วันจันทร์)',
+        themeColor: '#9A6304',
+        bgPage: '#FEFDF2',
+        textMain: '#714805',
+        headerGrad: 'linear-gradient(135deg, #9A6304, #D99B06)',
+        headerShadow: 'rgba(154, 99, 4, 0.24)',
+        cardShadow: 'rgba(154, 99, 4, 0.07)',
+        primary: '#CA8A04',
+        primaryHover: '#A16207',
+        primaryShadow: 'rgba(202, 138, 4, 0.28)',
+        softBg: '#FEF9C3',
+        softBorder: '#FACC15',
+        salaryBg: 'linear-gradient(135deg, #FFFDF5 0%, #FEF3C7 100%)',
+        salaryBorder: '#FDE047',
+        salaryBadgeBg: '#784B02',
+        salaryBadgeText: '#FEF08A',
+        staffCardBg: 'linear-gradient(135deg, #ffffff 60%, #FEF9C3 100%)',
+        staffBadgeBg: '#FEF08A',
+        staffBadgeText: '#713F12',
+        staffBadgeBorder: '#FACC15',
+        calThBorder: '#A16207',
+        calDayBorder: '#F3E5AB',
+        calTodayBg: '#FEF9C3',
+        calDutyBg: '#FFFDF5',
+        calDutyBorder: '#FDE047',
+        navText: '#FEF9C3',
+        navActive: '#FDE047',
+        navShadow: 'rgba(154, 99, 4, 0.2)'
+      },
+      TUE_MAGENTA: {
+        label: 'ชมพูบานเย็น (วันอังคาร)',
+        themeColor: '#831843',
+        bgPage: '#FDF3F8',
+        textMain: '#680B3A',
+        headerGrad: 'linear-gradient(135deg, #831843, #C8156D)',
+        headerShadow: 'rgba(131, 24, 67, 0.24)',
+        cardShadow: 'rgba(131, 24, 67, 0.06)',
+        primary: '#B81062',
+        primaryHover: '#920D4E',
+        primaryShadow: 'rgba(184, 16, 98, 0.26)',
+        softBg: '#FCE7F3',
+        softBorder: '#F472B6',
+        salaryBg: 'linear-gradient(135deg, #FFF8FB 0%, #FCE7F3 100%)',
+        salaryBorder: '#F9A8D4',
+        salaryBadgeBg: '#831843',
+        salaryBadgeText: '#FBCFE8',
+        staffCardBg: 'linear-gradient(135deg, #ffffff 60%, #FDF2F8 100%)',
+        staffBadgeBg: '#FCE7F3',
+        staffBadgeText: '#831843',
+        staffBadgeBorder: '#F472B6',
+        calThBorder: '#920D4E',
+        calDayBorder: '#F3C6DE',
+        calTodayBg: '#FCE7F3',
+        calDutyBg: '#FFF5FA',
+        calDutyBorder: '#F9A8D4',
+        navText: '#FCE7F3',
+        navActive: '#F9A8D4',
+        navShadow: 'rgba(131, 24, 67, 0.2)'
+      },
+      WED_GREEN: {
+        label: 'เขียวมะกอกใบไม้ (วันพุธ)',
+        themeColor: '#4B6318',
+        bgPage: '#F6F9EE',
+        textMain: '#284210',
+        headerGrad: 'linear-gradient(135deg, #4B6318, #7A9922)',
+        headerShadow: 'rgba(75, 99, 24, 0.22)',
+        cardShadow: 'rgba(75, 99, 24, 0.06)',
+        primary: '#5E7D1B',
+        primaryHover: '#476013',
+        primaryShadow: 'rgba(94, 125, 27, 0.26)',
+        softBg: '#ECFCCB',
+        softBorder: '#A3E635',
+        salaryBg: 'linear-gradient(135deg, #FAFCF4 0%, #ECFCCB 100%)',
+        salaryBorder: '#BEF264',
+        salaryBadgeBg: '#365314',
+        salaryBadgeText: '#D9F99D',
+        staffCardBg: 'linear-gradient(135deg, #ffffff 60%, #F4FAE2 100%)',
+        staffBadgeBg: '#ECFCCB',
+        staffBadgeText: '#365314',
+        staffBadgeBorder: '#BEF264',
+        calThBorder: '#476013',
+        calDayBorder: '#D5E3B8',
+        calTodayBg: '#ECFCCB',
+        calDutyBg: '#F9FCF1',
+        calDutyBorder: '#BEF264',
+        navText: '#ECFCCB',
+        navActive: '#D9F99D',
+        navShadow: 'rgba(75, 99, 24, 0.2)'
+      },
+      THU_ORANGE: {
+        label: 'ส้มแสด (วันพฤหัสบดี)',
+        themeColor: '#C2410C',
+        bgPage: '#FFF7F2',
+        textMain: '#7C2D12',
+        headerGrad: 'linear-gradient(135deg, #C2410C, #F97316)',
+        headerShadow: 'rgba(194, 65, 12, 0.24)',
+        cardShadow: 'rgba(194, 65, 12, 0.06)',
+        primary: '#EA580C',
+        primaryHover: '#C2410C',
+        primaryShadow: 'rgba(234, 88, 12, 0.26)',
+        softBg: '#FFEDD5',
+        softBorder: '#FB923C',
+        salaryBg: 'linear-gradient(135deg, #FFF9F5 0%, #FFEDD5 100%)',
+        salaryBorder: '#FDBA74',
+        salaryBadgeBg: '#9A3412',
+        salaryBadgeText: '#FED7AA',
+        staffCardBg: 'linear-gradient(135deg, #ffffff 60%, #FFF3EA 100%)',
+        staffBadgeBg: '#FFEDD5',
+        staffBadgeText: '#9A3412',
+        staffBadgeBorder: '#FDBA74',
+        calThBorder: '#C2410C',
+        calDayBorder: '#FAD5B8',
+        calTodayBg: '#FFEDD5',
+        calDutyBg: '#FFF8F3',
+        calDutyBorder: '#FDBA74',
+        navText: '#FFEDD5',
+        navActive: '#FED7AA',
+        navShadow: 'rgba(194, 65, 12, 0.2)'
+      },
+      FRI_BLUE: {
+        label: 'ฟ้าสดใส (วันศุกร์)',
+        themeColor: '#0369A1',
+        bgPage: '#F2F9FE',
+        textMain: '#0C4A6E',
+        headerGrad: 'linear-gradient(135deg, #0369A1, #0EA5E9)',
+        headerShadow: 'rgba(3, 105, 161, 0.22)',
+        cardShadow: 'rgba(3, 105, 161, 0.06)',
+        primary: '#0284C7',
+        primaryHover: '#0369A1',
+        primaryShadow: 'rgba(2, 132, 199, 0.26)',
+        softBg: '#E0F2FE',
+        softBorder: '#38BDF8',
+        salaryBg: 'linear-gradient(135deg, #F6FBFF 0%, #E0F2FE 100%)',
+        salaryBorder: '#7DD3FC',
+        salaryBadgeBg: '#075985',
+        salaryBadgeText: '#BAE6FD',
+        staffCardBg: 'linear-gradient(135deg, #ffffff 60%, #EAF6FE 100%)',
+        staffBadgeBg: '#E0F2FE',
+        staffBadgeText: '#075985',
+        staffBadgeBorder: '#7DD3FC',
+        calThBorder: '#0369A1',
+        calDayBorder: '#BAE0F5',
+        calTodayBg: '#E0F2FE',
+        calDutyBg: '#F4FAFE',
+        calDutyBorder: '#7DD3FC',
+        navText: '#E0F2FE',
+        navActive: '#7DD3FC',
+        navShadow: 'rgba(3, 105, 161, 0.2)'
+      },
       PLUM_LAVENDER: {
-        label: 'ม่วงพลัม–ลาเวนเดอร์อ่อน',
+        label: 'ม่วงพลัม (วันเสาร์)',
         themeColor: '#2E1A47',
         bgPage: '#F5F2FA',
         textMain: '#2E1A47',
@@ -1529,12 +1717,12 @@
     };
 
     const DAY_THEME_SCHEDULE = [
-      'ROSE_PEACH',
-      'SKY_BLUE',
-      'WARM_SAND',
-      'MINT_TEAL',
-      'PLUM_LAVENDER',
-      'SKY_BLUE',
+      'SUN_RED',
+      'MON_YELLOW',
+      'TUE_MAGENTA',
+      'WED_GREEN',
+      'THU_ORANGE',
+      'FRI_BLUE',
       'PLUM_LAVENDER'
     ];
     const THAI_DAY_NAMES = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -1610,7 +1798,7 @@
     }
 
     function initSavedTheme() {
-      let saved = 'PLUM_LAVENDER';
+      let saved = 'AUTO_DAY';
       try {
         const raw = localStorage.getItem(THEME_STORAGE_KEY);
         if (raw) saved = raw;
