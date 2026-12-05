@@ -3375,70 +3375,70 @@
 <script>
 (function () {
   const DEFAULT_TIME = '08:00';
-  const CACHE_PREFIX = 'otAlertPlanTimeSync_v5_';
+  const STORAGE_PREFIX = 'otAlertPlanTime_v6_';
 
-  function toHHMM(raw) {
+  function parseHHMM(raw) {
     if (raw === null || raw === undefined || raw === '') return null;
     if (raw instanceof Date && !isNaN(raw.getTime())) {
       return `${String(raw.getHours()).padStart(2, '0')}:${String(raw.getMinutes()).padStart(2, '0')}`;
     }
-    const str = String(raw).trim();
-    const m = str.match(/(\d{1,2})[:.](\d{2})/);
+    const s = String(raw).trim();
+    const m = s.match(/(\d{1,2})[:.](\d{2})/);
     if (m) {
       const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
       const mm = Math.min(59, Math.max(0, parseInt(m[2], 10)));
       return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
     }
-    if (/^\d{4}$/.test(str)) {
-      const hh = Math.min(23, Math.max(0, parseInt(str.slice(0, 2), 10)));
-      const mm = Math.min(59, Math.max(0, parseInt(str.slice(2, 4), 10)));
+    if (/^\d{4}$/.test(s)) {
+      const hh = Math.min(23, Math.max(0, parseInt(s.slice(0, 2), 10)));
+      const mm = Math.min(59, Math.max(0, parseInt(s.slice(2, 4), 10)));
       return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
     }
     return null;
   }
 
-  function makeKey(plan) {
+  function getPlanKey(plan) {
     if (!plan) return '';
     const r = Number(plan.rowIndex || 0);
     const n = String(plan.planName || '').trim();
-    if (r > 0) return `${CACHE_PREFIX}r_${r}`;
-    if (n) return `${CACHE_PREFIX}n_${n}`;
+    if (r > 0) return `${STORAGE_PREFIX}row_${r}`;
+    if (n) return `${STORAGE_PREFIX}name_${n}`;
     return '';
   }
 
-  function saveTime(plan, hhmm) {
-    const valid = toHHMM(hhmm);
-    const key = makeKey(plan);
+  function writeTimeCache(plan, hhmm) {
+    const valid = parseHHMM(hhmm);
+    const key = getPlanKey(plan);
     if (!valid || !key) return;
     try {
       localStorage.setItem(key, valid);
     } catch (e) {}
   }
 
-  function loadTime(plan) {
-    const key = makeKey(plan);
+  function readTimeCache(plan) {
+    const key = getPlanKey(plan);
     if (!key) return null;
     try {
-      return toHHMM(localStorage.getItem(key));
+      return parseHHMM(localStorage.getItem(key));
     } catch (e) {
       return null;
     }
   }
 
-  function resolveTime(plan) {
+  function resolvePlanTime(plan) {
     if (!plan || typeof plan !== 'object') return DEFAULT_TIME;
-    const keys = [
+    const fields = [
       'alertTime', 'alert_time', 'notifyTime', 'notify_time',
       'reminderTime', 'reminder_time', 'alertTimeStr', 'time'
     ];
-    for (let i = 0; i < keys.length; i++) {
-      const parsed = toHHMM(plan[keys[i]]);
-      if (parsed) return parsed;
+    for (let i = 0; i < fields.length; i++) {
+      const p = parseHHMM(plan[fields[i]]);
+      if (p) return p;
     }
-    return loadTime(plan) || DEFAULT_TIME;
+    return readTimeCache(plan) || DEFAULT_TIME;
   }
 
-  function readPlans() {
+  function getPlans() {
     if (Array.isArray(window.currentInternetPlans)) return window.currentInternetPlans;
     try {
       if (typeof currentInternetPlans !== 'undefined' && Array.isArray(currentInternetPlans)) {
@@ -3448,7 +3448,7 @@
     return [];
   }
 
-  function writePlans(arr) {
+  function setPlans(arr) {
     if (!Array.isArray(arr)) return;
     window.currentInternetPlans = arr;
     try {
@@ -3458,52 +3458,89 @@
     } catch (e) {}
   }
 
-  function normalizePlans(list, overrideObj) {
+  function normalizeList(list, overridePlan) {
     if (!Array.isArray(list)) return [];
-    const ovRow = overrideObj && overrideObj.rowIndex ? Number(overrideObj.rowIndex) : 0;
-    const ovName = overrideObj && overrideObj.planName ? String(overrideObj.planName).trim() : '';
-    const ovTime = overrideObj ? toHHMM(overrideObj.alertTime) : null;
+    const ovRow = overridePlan && overridePlan.rowIndex ? Number(overridePlan.rowIndex) : 0;
+    const ovName = overridePlan && overridePlan.planName ? String(overridePlan.planName).trim() : '';
+    const ovTime = overridePlan ? parseHHMM(overridePlan.alertTime) : null;
 
-    const out = list.map(function (item) {
-      const matchRow = ovRow > 0 && Number(item.rowIndex) === ovRow;
-      const matchName = ovName && String(item.planName || '').trim() === ovName;
-      const finalTime = (ovTime && (matchRow || matchName)) ? ovTime : resolveTime(item);
-      const next = Object.assign({}, item, { alertTime: finalTime });
-      saveTime(next, finalTime);
-      return next;
+    const result = list.map(function (item) {
+      const sameRow = ovRow > 0 && Number(item.rowIndex) === ovRow;
+      const sameName = ovName && String(item.planName || '').trim() === ovName;
+      const timeVal = (ovTime && (sameRow || sameName)) ? ovTime : resolvePlanTime(item);
+      const updated = Object.assign({}, item, { alertTime: timeVal });
+      writeTimeCache(updated, timeVal);
+      return updated;
     });
 
-    writePlans(out);
-    return out;
+    setPlans(result);
+    return result;
   }
 
-  function patchRenderInternetPlanList() {
-    const fn = typeof renderInternetPlanList === 'function'
-      ? renderInternetPlanList
-      : (typeof window.renderInternetPlanList === 'function' ? window.renderInternetPlanList : null);
+  // อัปเดตข้อความเวลาในกล่องรายการแพ็กเกจโดยตรงให้ตรงกับเวลาจริงของแต่ละแถว
+  function syncRenderedPlanListDom() {
+    const container = document.getElementById('internetPlanListContainer');
+    if (!container) return;
+    const plans = normalizeList(getPlans(), null);
+    if (!plans.length) return;
 
-    if (fn && !fn._timePatchedV5) {
-      const wrapped = function (argList) {
-        const source = Array.isArray(argList) ? argList : readPlans();
-        const normalized = normalizePlans(source, null);
-        return fn.call(this, normalized);
-      };
-      wrapped._timePatchedV5 = true;
-      if (typeof window.renderInternetPlanList === 'function') window.renderInternetPlanList = wrapped;
+    const cards = Array.from(container.children).filter(function (el) {
+      return el && el.nodeType === 1;
+    });
+
+    cards.forEach(function (card, idx) {
+      let matchedPlan = null;
+      const attrHolder = card.querySelector('[data-row-index], [onclick]') || card;
+      const attrText = (attrHolder.getAttribute('data-row-index') || '') + ' ' + (attrHolder.getAttribute('onclick') || '');
+      const rowMatch = attrText.match(/(\d+)/);
+      if (rowMatch) {
+        const rNum = parseInt(rowMatch[1], 10);
+        matchedPlan = plans.find(function (p) { return Number(p.rowIndex) === rNum; }) || null;
+      }
+      if (!matchedPlan && plans[idx]) {
+        matchedPlan = plans[idx];
+      }
+      if (!matchedPlan) return;
+
+      const targetTime = resolvePlanTime(matchedPlan);
+      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null);
+      let textNode = walker.nextNode();
+      while (textNode) {
+        if (/เวลา\s*\d{1,2}[:.]\d{2}/.test(textNode.nodeValue)) {
+          textNode.nodeValue = textNode.nodeValue.replace(
+            /(เวลา\s*)\d{1,2}[:.]\d{2}(\s*น\.)?/,
+            function (_, prefix, suffix) {
+              return `${prefix}${targetTime}${suffix || ' น.'}`;
+            }
+          );
+        }
+        textNode = walker.nextNode();
+      }
+    });
+  }
+
+  // เฝ้าดูการเปลี่ยนแปลงภายใน #internetPlanListContainer เพื่ออัปเดตเวลาทันทีที่วาดเสร็จ
+  const listContainerEl = document.getElementById('internetPlanListContainer');
+  if (listContainerEl && typeof MutationObserver !== 'undefined') {
+    const observer = new MutationObserver(function () {
+      observer.disconnect();
       try {
-        if (typeof renderInternetPlanList === 'function') renderInternetPlanList = wrapped;
-      } catch (e) {}
-    }
+        syncRenderedPlanListDom();
+      } finally {
+        observer.observe(listContainerEl, { childList: true, subtree: true });
+      }
+    });
+    observer.observe(listContainerEl, { childList: true, subtree: true });
   }
 
-  function refreshAllPlanViews() {
-    patchRenderInternetPlanList();
-    const list = normalizePlans(readPlans(), null);
+  function refreshUI() {
+    const list = normalizeList(getPlans(), null);
     if (typeof renderInternetPlanList === 'function') {
       renderInternetPlanList(list);
     } else if (typeof window.renderInternetPlanList === 'function') {
       window.renderInternetPlanList(list);
     }
+    syncRenderedPlanListDom();
     if (typeof renderMiniCalendar === 'function') {
       renderMiniCalendar();
     } else if (typeof window.renderMiniCalendar === 'function') {
@@ -3511,7 +3548,6 @@
     }
   }
 
-  // ดักตอนกดปุ่มแก้ไข เพื่อเติมเวลาลงช่อง #internetAlertTime ให้ตรงกับรายการนั้น
   document.addEventListener('click', function (e) {
     const btn = e.target.closest('button, [data-row-index], [onclick*="EditInternetPlan"], [onclick*="editInternetPlan"], [onclick*="startEditInternetPlan"]');
     if (!btn) return;
@@ -3519,24 +3555,23 @@
     const m = String(attr).match(/(\d+)/);
     const clickedRow = m ? parseInt(m[1], 10) : 0;
 
-    [40, 150, 280].forEach(function (ms) {
+    [40, 150, 300].forEach(function (ms) {
       setTimeout(function () {
-        const timeInput = document.getElementById('internetAlertTime');
+        const input = document.getElementById('internetAlertTime');
         const rowInput = document.getElementById('internetEditRowIndex') || document.getElementById('internetPlanRowIndex');
         const rowIdx = clickedRow > 0 ? clickedRow : (rowInput && rowInput.value ? parseInt(rowInput.value, 10) : 0);
-        if (!timeInput || !rowIdx) return;
+        if (!input || !rowIdx) return;
 
-        const plan = readPlans().find(function (p) {
-          return Number(p.rowIndex) === rowIdx;
-        });
+        const plan = getPlans().find(function (p) { return Number(p.rowIndex) === rowIdx; });
         if (plan) {
-          timeInput.value = resolveTime(plan);
+          input.value = resolvePlanTime(plan);
         }
+        syncRenderedPlanListDom();
       }, ms);
     });
   }, true);
 
-  let lastSubmitInfo = null;
+  let latestSubmit = null;
 
   document.addEventListener('submit', function (e) {
     const form = e.target;
@@ -3546,23 +3581,23 @@
     const rowInput = document.getElementById('internetEditRowIndex') || document.getElementById('internetPlanRowIndex');
     const nameInput = document.getElementById('internetPlanName');
 
-    const chosen = toHHMM(timeInput ? timeInput.value : null) || DEFAULT_TIME;
+    const chosen = parseHHMM(timeInput ? timeInput.value : null) || DEFAULT_TIME;
     if (timeInput) timeInput.value = chosen;
 
-    lastSubmitInfo = {
+    latestSubmit = {
       rowIndex: rowInput && rowInput.value ? parseInt(rowInput.value, 10) : 0,
       planName: nameInput ? String(nameInput.value || '').trim() : '',
       alertTime: chosen
     };
-    saveTime(lastSubmitInfo, chosen);
+    writeTimeCache(latestSubmit, chosen);
   }, true);
 
   ['callApi', 'apiRequest', 'postToApi'].forEach(function (fnName) {
-    if (typeof window[fnName] === 'function' && !window[fnName]._timePatchedV5) {
+    if (typeof window[fnName] === 'function' && !window[fnName]._timePatchedV6) {
       const orig = window[fnName];
       window[fnName] = async function (action, payload, ...rest) {
         let nextPayload = payload;
-        let currentInfo = null;
+        let meta = null;
 
         if (action === 'saveInternetPlan') {
           const timeInput = document.getElementById('internetAlertTime');
@@ -3570,14 +3605,14 @@
           const nameInput = document.getElementById('internetPlanName');
 
           const chosen =
-            toHHMM(payload && payload.alertTime) ||
-            toHHMM(timeInput && timeInput.value) ||
-            (lastSubmitInfo && toHHMM(lastSubmitInfo.alertTime)) ||
+            parseHHMM(payload && payload.alertTime) ||
+            parseHHMM(timeInput && timeInput.value) ||
+            (latestSubmit && parseHHMM(latestSubmit.alertTime)) ||
             DEFAULT_TIME;
 
-          currentInfo = {
-            rowIndex: Number((payload && payload.rowIndex) || (rowInput && rowInput.value) || (lastSubmitInfo && lastSubmitInfo.rowIndex) || 0),
-            planName: String((payload && payload.planName) || (nameInput && nameInput.value) || (lastSubmitInfo && lastSubmitInfo.planName) || '').trim(),
+          meta = {
+            rowIndex: Number((payload && payload.rowIndex) || (rowInput && rowInput.value) || (latestSubmit && latestSubmit.rowIndex) || 0),
+            planName: String((payload && payload.planName) || (nameInput && nameInput.value) || (latestSubmit && latestSubmit.planName) || '').trim(),
             alertTime: chosen
           };
 
@@ -3585,7 +3620,7 @@
             alertTime: chosen,
             notifyTime: chosen
           });
-          saveTime(currentInfo, chosen);
+          writeTimeCache(meta, chosen);
         }
 
         const res = await orig.call(this, action, nextPayload, ...rest);
@@ -3593,8 +3628,8 @@
         if (action === 'saveInternetPlan' || action === 'getInternetPlans') {
           const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : null);
           if (list) {
-            normalizePlans(list, currentInfo || lastSubmitInfo);
-            setTimeout(refreshAllPlanViews, 50);
+            normalizeList(list, meta || latestSubmit);
+            setTimeout(refreshUI, 50);
           }
         } else if (action === 'getAllAppData' || action === 'getInitialData') {
           const rawPlans =
@@ -3602,19 +3637,19 @@
             (res && res.data && Array.isArray(res.data.internetPlans) && res.data.internetPlans) ||
             null;
           if (rawPlans) {
-            normalizePlans(rawPlans, null);
-            setTimeout(refreshAllPlanViews, 80);
+            normalizeList(rawPlans, null);
+            setTimeout(refreshUI, 80);
           }
         }
 
         return res;
       };
-      window[fnName]._timePatchedV5 = true;
+      window[fnName]._timePatchedV6 = true;
     }
   });
 
-  [100, 400, 1200].forEach(function (delay) {
-    setTimeout(refreshAllPlanViews, delay);
+  [120, 450, 1200].forEach(function (delay) {
+    setTimeout(refreshUI, delay);
   });
 })();
 </script>
