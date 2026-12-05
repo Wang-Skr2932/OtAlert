@@ -1334,7 +1334,7 @@
       }
     }
 
-    // --- PWA Install Prompt Handling ---
+    // --- PWA Install Prompt & Service Worker Handling ---
     function isStandaloneApp() {
       return (
         window.matchMedia('(display-mode: standalone)').matches ||
@@ -1392,11 +1392,26 @@
     }
 
     function registerServiceWorker() {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch((err) => {
-          console.warn('SW registration skipped:', err);
-        });
-      }
+      if (!('serviceWorker' in navigator)) return;
+
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .then((reg) => {
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+          })
+          .catch((err) => {
+            console.warn('SW registration skipped:', err);
+          });
+      });
     }
 
     // --- Theme Config ---
