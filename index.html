@@ -3372,111 +3372,242 @@
     }
   </script>
 
-  <script>
-    (function () {
-      const DEFAULT_ALERT_TIME = '08:00';
+ <script>
+(function () {
+  const DEFAULT_ALERT_TIME = '08:00';
+  const TIME_CACHE_PREFIX = 'otAlertTimeByPlan_v3_';
 
-      function normalizeAlertTimeSafe(raw) {
-        if (!raw) return DEFAULT_ALERT_TIME;
-        const str = String(raw).trim();
-        const m = str.match(/^(\d{1,2})[:.](\d{2})/);
-        if (!m) return DEFAULT_ALERT_TIME;
-        const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
-        const mm = Math.min(59, Math.max(0, parseInt(m[2], 10)));
-        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  function parseTimeToHHMM(raw) {
+    if (raw === null || raw === undefined || raw === '') return null;
+    if (raw instanceof Date && !isNaN(raw.getTime())) {
+      return `${String(raw.getHours()).padStart(2, '0')}:${String(raw.getMinutes()).padStart(2, '0')}`;
+    }
+    const str = String(raw).trim();
+    // รองรับรูปแบบ "14:30", "14.30", "14:30:00", "1430"
+    let m = str.match(/(\d{1,2})[:.](\d{2})/);
+    if (m) {
+      const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
+      const mm = Math.min(59, Math.max(0, parseInt(m[2], 10)));
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+    if (/^\d{4}$/.test(str)) {
+      const hh = Math.min(23, Math.max(0, parseInt(str.slice(0, 2), 10)));
+      const mm = Math.min(59, Math.max(0, parseInt(str.slice(2, 4), 10)));
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+    return null;
+  }
+
+  function extractPlanTime(plan) {
+    if (!plan || typeof plan !== 'object') return DEFAULT_ALERT_TIME;
+    const keys = [
+      'alertTime', 'alert_time', 'notifyTime', 'notify_time',
+      'reminderTime', 'reminder_time', 'alertTimeStr', 'time'
+    ];
+    for (let i = 0; i < keys.length; i++) {
+      const parsed = parseTimeToHHMM(plan[keys[i]]);
+      if (parsed) return parsed;
+    }
+    const cached = readCachedTime(plan);
+    return cached || DEFAULT_ALERT_TIME;
+  }
+
+  function planCacheKey(plan) {
+    if (!plan) return '';
+    const r = Number(plan.rowIndex || 0);
+    const n = String(plan.planName || '').trim();
+    if (r > 0) return `${TIME_CACHE_PREFIX}r_${r}`;
+    if (n) return `${TIME_CACHE_PREFIX}n_${n}`;
+    return '';
+  }
+
+  function writeCachedTime(plan, hhmm) {
+    const key = planCacheKey(plan);
+    const valid = parseTimeToHHMM(hhmm);
+    if (!key || !valid) return;
+    try {
+      localStorage.setItem(key, valid);
+    } catch (e) {}
+  }
+
+  function readCachedTime(plan) {
+    const key = planCacheKey(plan);
+    if (!key) return null;
+    try {
+      return parseTimeToHHMM(localStorage.getItem(key));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getCurrentPlans() {
+    if (Array.isArray(window.currentInternetPlans)) return window.currentInternetPlans;
+    try {
+      if (typeof currentInternetPlans !== 'undefined' && Array.isArray(currentInternetPlans)) {
+        return currentInternetPlans;
       }
+    } catch (e) {}
+    return [];
+  }
 
-      function extractAlertTimeSafe(plan) {
-        if (!plan || typeof plan !== 'object') return DEFAULT_ALERT_TIME;
-        const candidate =
-          plan.alertTime ??
-          plan.notifyTime ??
-          plan.reminderTime ??
-          plan.alert_time ??
-          plan.time ??
-          DEFAULT_ALERT_TIME;
-        return normalizeAlertTimeSafe(candidate);
+  function setCurrentPlans(list) {
+    if (!Array.isArray(list)) return;
+    window.currentInternetPlans = list;
+    try {
+      if (typeof currentInternetPlans !== 'undefined') {
+        currentInternetPlans = list;
       }
+    } catch (e) {}
+  }
 
-      // ดักอ่านเวลาตอนผู้ใช้กดปุ่มแก้ไขแพ็กเกจ (อิงจาก rowIndex)
-      document.addEventListener('click', function (e) {
-        const btn = e.target.closest('button, [data-row-index], [onclick*="EditInternetPlan"], [onclick*="editInternetPlan"], [onclick*="startEditInternetPlan"]');
-        if (!btn) return;
-        const rowAttr = btn.getAttribute('data-row-index') || btn.getAttribute('onclick') || '';
-        const match = String(rowAttr).match(/(\d+)/);
-        const rowIdx = match ? parseInt(match[1], 10) : 0;
+  function syncPlanTimes(list, forcedItem) {
+    if (!Array.isArray(list)) return [];
+    const forcedRow = forcedItem && forcedItem.rowIndex ? Number(forcedItem.rowIndex) : 0;
+    const forcedName = forcedItem && forcedItem.planName ? String(forcedItem.planName).trim() : '';
+    const forcedTime = forcedItem ? parseTimeToHHMM(forcedItem.alertTime) : null;
 
-        setTimeout(function () {
-          const timeInput = document.getElementById('internetAlertTime');
-          if (!timeInput) return;
-          const plans = Array.isArray(currentInternetPlans) ? currentInternetPlans : [];
-          const found = rowIdx > 0 ? plans.find(p => Number(p.rowIndex) === rowIdx) : null;
-          if (found) {
-            timeInput.value = extractAlertTimeSafe(found);
-          }
-        }, 30);
-      }, true);
+    const synced = list.map(function (item) {
+      const matchRow = forcedRow > 0 && Number(item.rowIndex) === forcedRow;
+      const matchName = forcedName && String(item.planName || '').trim() === forcedName;
+      const finalTime = (forcedTime && (matchRow || matchName))
+        ? forcedTime
+        : extractPlanTime(item);
 
-      // ดักตอน submit ฟอร์มแพ็กเกจเน็ต เพื่อแนบ alertTime ไปกับคำขอ saveInternetPlan และอัปเดตทันทีหลังบันทึก
-      document.addEventListener('submit', function (e) {
-        const form = e.target;
-        if (!form || form.id !== 'internetPlanForm') return;
+      const copy = Object.assign({}, item, { alertTime: finalTime });
+      writeCachedTime(copy, finalTime);
+      return copy;
+    });
 
-        const timeInput = document.getElementById('internetAlertTime');
-        const chosenTime = normalizeAlertTimeSafe(timeInput ? timeInput.value : DEFAULT_ALERT_TIME);
-        if (timeInput) timeInput.value = chosenTime;
+    setCurrentPlans(synced);
+    return synced;
+  }
 
-        const rowIdInput =
-          document.getElementById('internetEditRowIndex') ||
-          document.getElementById('internetPlanRowIndex') ||
-          form.querySelector('[name="rowIndex"]');
-        const targetRowIndex = rowIdInput && rowIdInput.value ? parseInt(rowIdInput.value, 10) : 0;
+  function refreshPlanUI() {
+    const list = getCurrentPlans();
+    if (typeof renderInternetPlanList === 'function') {
+      renderInternetPlanList(list);
+    } else if (typeof window.renderInternetPlanList === 'function') {
+      window.renderInternetPlanList(list);
+    }
+    if (typeof renderMiniCalendar === 'function') {
+      renderMiniCalendar();
+    } else if (typeof window.renderMiniCalendar === 'function') {
+      window.renderMiniCalendar();
+    }
+  }
 
-        // ห่อฟังก์ชันเรียก API ชั่วคราวในรอบ submit นี้เพื่อแนบ alertTime และรับค่ากลับ
-        const apiCandidates = ['callApi', 'apiRequest', 'postToApi'];
-        apiCandidates.forEach(function (fnName) {
-          if (typeof window[fnName] === 'function' && !window[fnName]._alertTimePatched) {
-            const origFn = window[fnName];
-            const wrapped = async function (action, payload, ...rest) {
-              let nextPayload = payload;
-              if (action === 'saveInternetPlan') {
-                nextPayload = Object.assign({}, payload || {}, { alertTime: chosenTime });
-              }
-              const res = await origFn.call(this, action, nextPayload, ...rest);
-              if (action === 'saveInternetPlan' || action === 'getInternetPlans') {
-                const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : null);
-                if (list) {
-                  const normalizedList = list.map(function (item) {
-                    const sameRow = targetRowIndex > 0 && Number(item.rowIndex) === targetRowIndex;
-                    const sameName =
-                      payload &&
-                      payload.planName &&
-                      String(item.planName || '').trim() === String(payload.planName || '').trim();
-                    const finalTime = (sameRow || sameName)
-                      ? chosenTime
-                      : extractAlertTimeSafe(item);
-                    return Object.assign({}, item, { alertTime: finalTime });
-                  });
-                  currentInternetPlans = normalizedList;
-                  window.currentInternetPlans = normalizedList;
-                  setTimeout(function () {
-                    if (typeof renderInternetPlanList === 'function') {
-                      renderInternetPlanList(normalizedList);
-                    }
-                    if (typeof renderMiniCalendar === 'function') {
-                      renderMiniCalendar();
-                    }
-                  }, 50);
-                }
-              }
-              return res;
-            };
-            wrapped._alertTimePatched = true;
-            window[fnName] = wrapped;
-          }
+  // เติมเวลาลงช่อง #internetAlertTime เมื่อกดปุ่มแก้ไขแพ็กเกจ
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('button, [data-row-index], [onclick*="EditInternetPlan"], [onclick*="editInternetPlan"], [onclick*="startEditInternetPlan"]');
+    if (!btn) return;
+    const attr = btn.getAttribute('data-row-index') || btn.getAttribute('onclick') || '';
+    const m = String(attr).match(/(\d+)/);
+    const clickedRow = m ? parseInt(m[1], 10) : 0;
+
+    [50, 180].forEach(function (delay) {
+      setTimeout(function () {
+        const input = document.getElementById('internetAlertTime');
+        const rowInput = document.getElementById('internetEditRowIndex') || document.getElementById('internetPlanRowIndex');
+        const rowIdx = clickedRow > 0 ? clickedRow : (rowInput && rowInput.value ? parseInt(rowInput.value, 10) : 0);
+        if (!input || !rowIdx) return;
+
+        const plan = getCurrentPlans().find(function (p) {
+          return Number(p.rowIndex) === rowIdx;
         });
-      }, true);
-    })();
-  </script>
+        if (plan) {
+          input.value = extractPlanTime(plan);
+        }
+      }, delay);
+    });
+  }, true);
+
+  let pendingSubmit = null;
+
+  document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (!form || form.id !== 'internetPlanForm') return;
+
+    const timeInput = document.getElementById('internetAlertTime');
+    const rowInput = document.getElementById('internetEditRowIndex') || document.getElementById('internetPlanRowIndex');
+    const nameInput = document.getElementById('internetPlanName');
+
+    const chosenTime = parseTimeToHHMM(timeInput ? timeInput.value : null) || DEFAULT_ALERT_TIME;
+    if (timeInput) timeInput.value = chosenTime;
+
+    pendingSubmit = {
+      rowIndex: rowInput && rowInput.value ? parseInt(rowInput.value, 10) : 0,
+      planName: nameInput ? String(nameInput.value || '').trim() : '',
+      alertTime: chosenTime
+    };
+    writeCachedTime(pendingSubmit, chosenTime);
+  }, true);
+
+  ['callApi', 'apiRequest', 'postToApi'].forEach(function (fnName) {
+    if (typeof window[fnName] === 'function' && !window[fnName]._planTimeV3) {
+      const orig = window[fnName];
+      const wrapped = async function (action, payload, ...rest) {
+        let nextPayload = payload;
+        let currentMeta = null;
+
+        if (action === 'saveInternetPlan') {
+          const timeInput = document.getElementById('internetAlertTime');
+          const rowInput = document.getElementById('internetEditRowIndex') || document.getElementById('internetPlanRowIndex');
+          const nameInput = document.getElementById('internetPlanName');
+
+          const chosenTime =
+            parseTimeToHHMM(payload && payload.alertTime) ||
+            parseTimeToHHMM(timeInput && timeInput.value) ||
+            (pendingSubmit && parseTimeToHHMM(pendingSubmit.alertTime)) ||
+            DEFAULT_ALERT_TIME;
+
+          currentMeta = {
+            rowIndex: Number((payload && payload.rowIndex) || (rowInput && rowInput.value) || (pendingSubmit && pendingSubmit.rowIndex) || 0),
+            planName: String((payload && payload.planName) || (nameInput && nameInput.value) || (pendingSubmit && pendingSubmit.planName) || '').trim(),
+            alertTime: chosenTime
+          };
+
+          nextPayload = Object.assign({}, payload || {}, {
+            alertTime: chosenTime,
+            notifyTime: chosenTime
+          });
+          writeCachedTime(currentMeta, chosenTime);
+        }
+
+        const res = await orig.call(this, action, nextPayload, ...rest);
+
+        if (action === 'saveInternetPlan' || action === 'getInternetPlans') {
+          const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : null);
+          if (list) {
+            syncPlanTimes(list, currentMeta || pendingSubmit);
+            setTimeout(refreshPlanUI, 60);
+          }
+        } else if (action === 'getAllAppData' || action === 'getInitialData') {
+          const rawPlans =
+            (res && Array.isArray(res.internetPlans) && res.internetPlans) ||
+            (res && res.data && Array.isArray(res.data.internetPlans) && res.data.internetPlans) ||
+            null;
+          if (rawPlans) {
+            syncPlanTimes(rawPlans, null);
+            setTimeout(refreshPlanUI, 80);
+          }
+        }
+
+        return res;
+      };
+      wrapped._planTimeV3 = true;
+      window[fnName] = wrapped;
+    }
+  });
+
+  // ซิงค์ค่าจากแคชทันทีเมื่อเปิดหน้าเว็บ
+  setTimeout(function () {
+    const existing = getCurrentPlans();
+    if (existing.length > 0) {
+      syncPlanTimes(existing, null);
+      refreshPlanUI();
+    }
+  }, 250);
+})();
+</script>
 </body>
 </html>
