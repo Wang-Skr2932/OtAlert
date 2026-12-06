@@ -1,0 +1,17 @@
+name: Internet Plan LINE Alert
+
+on:
+  schedule:
+    # รันทุก 20 นาที (นาทีที่ 0, 20, 40 ของทุกชั่วโมง ตามเวลา UTC)
+    - cron: '0,20,40 * * * *'
+  workflow_dispatch: # เปิดให้กดรันทดสอบเองจากแท็บ Actions ได้ทันที
+
+jobs:
+  trigger-alert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Google Apps Script Web App
+        run: |
+          curl -sS -L -X POST "${{ secrets.GAS_WEBAPP_URL }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"key\":\"${{ secrets.GITHUB_ALERT_KEY }}\"}"
