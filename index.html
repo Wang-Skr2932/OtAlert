@@ -1143,11 +1143,73 @@
         const mm = String(rawTime.getMinutes()).padStart(2, '0');
         return `${hh}:${mm}`;
       }
-      const match = String(rawTime || DEFAULT_INTERNET_ALERT_TIME).trim().match(/^(\d{1,2})[:.](\d{2})/);
+      const match = String(rawTime || DEFAULT_INTERNET_ALERT_TIME).trim().match(/^(\d{1,2}):(\d{2})/);
       if (!match) return DEFAULT_INTERNET_ALERT_TIME;
       const hours = Math.min(23, Math.max(0, parseInt(match[1], 10)));
       const minutes = Math.min(59, Math.max(0, parseInt(match[2], 10)));
       return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    }
+
+    function getCurrentYMString() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function initMonthDropdown(schedules) {
+      const select = document.getElementById('filterMonth');
+      if (!select) return;
+
+      const currentYM = getCurrentYMString();
+      const prevSelected = select.value;
+      const monthsSet = new Set([currentYM]);
+
+      (schedules || []).forEach(item => {
+        if (item && item.date && /^\d{4}-\d{2}/.test(item.date)) {
+          monthsSet.add(item.date.substring(0, 7));
+        }
+      });
+
+      const sortedMonths = Array.from(monthsSet).sort().reverse();
+      const thaiMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+      select.innerHTML = '<option value="ALL">ทุกเดือน</option>';
+      sortedMonths.forEach(ym => {
+        const [y, m] = ym.split('-');
+        const mIdx = parseInt(m, 10) - 1;
+        const label = (mIdx >= 0 && mIdx < 12)
+          ? `${thaiMonths[mIdx]} ${parseInt(y, 10) + 543}`
+          : ym;
+        const safeYm = escapeHtml(ym);
+        const safeLabel = escapeHtml(label);
+        select.innerHTML += `<option value="${safeYm}">${safeLabel}</option>`;
+      });
+
+      // เปิดหน้าแรกหรือเมื่อยังเป็น ALL ให้ตั้งเป็นเดือนปัจจุบันเสมอ
+      if (!prevSelected || prevSelected === 'ALL') {
+        select.value = sortedMonths.includes(currentYM) ? currentYM : 'ALL';
+      } else if (sortedMonths.includes(prevSelected)) {
+        select.value = prevSelected;
+      } else {
+        select.value = currentYM;
+      }
+
+      if (/^\d{4}-\d{2}$/.test(select.value)) {
+        const [sy, sm] = select.value.split('-');
+        currentCalDate = new Date(parseInt(sy, 10), parseInt(sm, 10) - 1, 1);
+      } else {
+        currentCalDate = new Date();
+      }
+    }
+
+    function applyLoadedState() {
+      const data = (typeof globalData !== 'undefined' && globalData) ? globalData : {};
+      initMonthDropdown(data.schedules || []);
+
+      if (typeof renderDashboard === 'function') renderDashboard();
+      if (typeof renderStaffDropdown === 'function') renderStaffDropdown();
+      if (typeof renderMiniCalendar === 'function') renderMiniCalendar();
+      if (typeof renderInternetPlanList === 'function') renderInternetPlanList();
+      if (typeof updateMonthlySalaryEstimate === 'function') updateMonthlySalaryEstimate();
     }
 
     function getApiConfig() {
@@ -2551,15 +2613,6 @@
       }
     }
 
-    function applyLoadedState() {
-      initMonthDropdown(globalData.schedules || []);
-      renderDashboard();
-      renderStaffDropdown();
-      renderMiniCalendar();
-      renderInternetPlanList();
-      updateMonthlySalaryEstimate();
-    }
-
     // --- Boot ---
     document.addEventListener('DOMContentLoaded', () => {
       initSavedTheme();
@@ -2797,25 +2850,6 @@
           alert('โหลดข้อมูลไม่สำเร็จ: ' + error.message);
         }
       }
-    }
-
-    function initMonthDropdown(schedules) {
-      const select = document.getElementById('filterMonth');
-      const currentSelected = select.value;
-      const monthsSet = new Set();
-      schedules.forEach(item => { if (item.date) monthsSet.add(item.date.substring(0, 7)); });
-
-      const sortedMonths = Array.from(monthsSet).sort().reverse();
-      select.innerHTML = '<option value="ALL">ทุกเดือน</option>';
-      const thaiMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-
-      sortedMonths.forEach(ym => {
-        const [y, m] = ym.split('-');
-        const thaiStr = `${thaiMonths[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
-        select.innerHTML += `<option value="${escapeHtml(ym)}">${escapeHtml(thaiStr)}</option>`;
-      });
-
-      if (sortedMonths.includes(currentSelected) || currentSelected === 'ALL') select.value = currentSelected;
     }
 
     function renderStaffDropdown() {
@@ -3371,287 +3405,5 @@
       }
     }
   </script>
-
-<script>
-(function () {
-  const DEFAULT_TIME = '08:00';
-  const STORAGE_PREFIX = 'otAlertPlanTime_v6_';
-
-  function parseHHMM(raw) {
-    if (raw === null || raw === undefined || raw === '') return null;
-    if (raw instanceof Date && !isNaN(raw.getTime())) {
-      return `${String(raw.getHours()).padStart(2, '0')}:${String(raw.getMinutes()).padStart(2, '0')}`;
-    }
-    const s = String(raw).trim();
-    const m = s.match(/(\d{1,2})[:.](\d{2})/);
-    if (m) {
-      const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
-      const mm = Math.min(59, Math.max(0, parseInt(m[2], 10)));
-      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    }
-    if (/^\d{4}$/.test(s)) {
-      const hh = Math.min(23, Math.max(0, parseInt(s.slice(0, 2), 10)));
-      const mm = Math.min(59, Math.max(0, parseInt(s.slice(2, 4), 10)));
-      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    }
-    return null;
-  }
-
-  function getPlanKey(plan) {
-    if (!plan) return '';
-    const r = Number(plan.rowIndex || 0);
-    const n = String(plan.planName || '').trim();
-    if (r > 0) return `${STORAGE_PREFIX}row_${r}`;
-    if (n) return `${STORAGE_PREFIX}name_${n}`;
-    return '';
-  }
-
-  function writeTimeCache(plan, hhmm) {
-    const valid = parseHHMM(hhmm);
-    const key = getPlanKey(plan);
-    if (!valid || !key) return;
-    try {
-      localStorage.setItem(key, valid);
-    } catch (e) {}
-  }
-
-  function readTimeCache(plan) {
-    const key = getPlanKey(plan);
-    if (!key) return null;
-    try {
-      return parseHHMM(localStorage.getItem(key));
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function resolvePlanTime(plan) {
-    if (!plan || typeof plan !== 'object') return DEFAULT_TIME;
-    const fields = [
-      'alertTime', 'alert_time', 'notifyTime', 'notify_time',
-      'reminderTime', 'reminder_time', 'alertTimeStr', 'time'
-    ];
-    for (let i = 0; i < fields.length; i++) {
-      const p = parseHHMM(plan[fields[i]]);
-      if (p) return p;
-    }
-    return readTimeCache(plan) || DEFAULT_TIME;
-  }
-
-  function getPlans() {
-    if (Array.isArray(window.currentInternetPlans)) return window.currentInternetPlans;
-    try {
-      if (typeof currentInternetPlans !== 'undefined' && Array.isArray(currentInternetPlans)) {
-        return currentInternetPlans;
-      }
-    } catch (e) {}
-    return [];
-  }
-
-  function setPlans(arr) {
-    if (!Array.isArray(arr)) return;
-    window.currentInternetPlans = arr;
-    try {
-      if (typeof currentInternetPlans !== 'undefined') {
-        currentInternetPlans = arr;
-      }
-    } catch (e) {}
-  }
-
-  function normalizeList(list, overridePlan) {
-    if (!Array.isArray(list)) return [];
-    const ovRow = overridePlan && overridePlan.rowIndex ? Number(overridePlan.rowIndex) : 0;
-    const ovName = overridePlan && overridePlan.planName ? String(overridePlan.planName).trim() : '';
-    const ovTime = overridePlan ? parseHHMM(overridePlan.alertTime) : null;
-
-    const result = list.map(function (item) {
-      const sameRow = ovRow > 0 && Number(item.rowIndex) === ovRow;
-      const sameName = ovName && String(item.planName || '').trim() === ovName;
-      const timeVal = (ovTime && (sameRow || sameName)) ? ovTime : resolvePlanTime(item);
-      const updated = Object.assign({}, item, { alertTime: timeVal });
-      writeTimeCache(updated, timeVal);
-      return updated;
-    });
-
-    setPlans(result);
-    return result;
-  }
-
-  // อัปเดตข้อความเวลาในกล่องรายการแพ็กเกจโดยตรงให้ตรงกับเวลาจริงของแต่ละแถว
-  function syncRenderedPlanListDom() {
-    const container = document.getElementById('internetPlanListContainer');
-    if (!container) return;
-    const plans = normalizeList(getPlans(), null);
-    if (!plans.length) return;
-
-    const cards = Array.from(container.children).filter(function (el) {
-      return el && el.nodeType === 1;
-    });
-
-    cards.forEach(function (card, idx) {
-      let matchedPlan = null;
-      const attrHolder = card.querySelector('[data-row-index], [onclick]') || card;
-      const attrText = (attrHolder.getAttribute('data-row-index') || '') + ' ' + (attrHolder.getAttribute('onclick') || '');
-      const rowMatch = attrText.match(/(\d+)/);
-      if (rowMatch) {
-        const rNum = parseInt(rowMatch[1], 10);
-        matchedPlan = plans.find(function (p) { return Number(p.rowIndex) === rNum; }) || null;
-      }
-      if (!matchedPlan && plans[idx]) {
-        matchedPlan = plans[idx];
-      }
-      if (!matchedPlan) return;
-
-      const targetTime = resolvePlanTime(matchedPlan);
-      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null);
-      let textNode = walker.nextNode();
-      while (textNode) {
-        if (/เวลา\s*\d{1,2}[:.]\d{2}/.test(textNode.nodeValue)) {
-          textNode.nodeValue = textNode.nodeValue.replace(
-            /(เวลา\s*)\d{1,2}[:.]\d{2}(\s*น\.)?/,
-            function (_, prefix, suffix) {
-              return `${prefix}${targetTime}${suffix || ' น.'}`;
-            }
-          );
-        }
-        textNode = walker.nextNode();
-      }
-    });
-  }
-
-  // เฝ้าดูการเปลี่ยนแปลงภายใน #internetPlanListContainer เพื่ออัปเดตเวลาทันทีที่วาดเสร็จ
-  const listContainerEl = document.getElementById('internetPlanListContainer');
-  if (listContainerEl && typeof MutationObserver !== 'undefined') {
-    const observer = new MutationObserver(function () {
-      observer.disconnect();
-      try {
-        syncRenderedPlanListDom();
-      } finally {
-        observer.observe(listContainerEl, { childList: true, subtree: true });
-      }
-    });
-    observer.observe(listContainerEl, { childList: true, subtree: true });
-  }
-
-  function refreshUI() {
-    const list = normalizeList(getPlans(), null);
-    if (typeof renderInternetPlanList === 'function') {
-      renderInternetPlanList(list);
-    } else if (typeof window.renderInternetPlanList === 'function') {
-      window.renderInternetPlanList(list);
-    }
-    syncRenderedPlanListDom();
-    if (typeof renderMiniCalendar === 'function') {
-      renderMiniCalendar();
-    } else if (typeof window.renderMiniCalendar === 'function') {
-      window.renderMiniCalendar();
-    }
-  }
-
-  document.addEventListener('click', function (e) {
-    const btn = e.target.closest('button, [data-row-index], [onclick*="EditInternetPlan"], [onclick*="editInternetPlan"], [onclick*="startEditInternetPlan"]');
-    if (!btn) return;
-    const attr = btn.getAttribute('data-row-index') || btn.getAttribute('onclick') || '';
-    const m = String(attr).match(/(\d+)/);
-    const clickedRow = m ? parseInt(m[1], 10) : 0;
-
-    [40, 150, 300].forEach(function (ms) {
-      setTimeout(function () {
-        const input = document.getElementById('internetAlertTime');
-        const rowInput = document.getElementById('internetEditRowIndex') || document.getElementById('internetPlanRowIndex');
-        const rowIdx = clickedRow > 0 ? clickedRow : (rowInput && rowInput.value ? parseInt(rowInput.value, 10) : 0);
-        if (!input || !rowIdx) return;
-
-        const plan = getPlans().find(function (p) { return Number(p.rowIndex) === rowIdx; });
-        if (plan) {
-          input.value = resolvePlanTime(plan);
-        }
-        syncRenderedPlanListDom();
-      }, ms);
-    });
-  }, true);
-
-  let latestSubmit = null;
-
-  document.addEventListener('submit', function (e) {
-    const form = e.target;
-    if (!form || form.id !== 'internetPlanForm') return;
-
-    const timeInput = document.getElementById('internetAlertTime');
-    const rowInput = document.getElementById('internetEditRowIndex') || document.getElementById('internetPlanRowIndex');
-    const nameInput = document.getElementById('internetPlanName');
-
-    const chosen = parseHHMM(timeInput ? timeInput.value : null) || DEFAULT_TIME;
-    if (timeInput) timeInput.value = chosen;
-
-    latestSubmit = {
-      rowIndex: rowInput && rowInput.value ? parseInt(rowInput.value, 10) : 0,
-      planName: nameInput ? String(nameInput.value || '').trim() : '',
-      alertTime: chosen
-    };
-    writeTimeCache(latestSubmit, chosen);
-  }, true);
-
-  ['callApi', 'apiRequest', 'postToApi'].forEach(function (fnName) {
-    if (typeof window[fnName] === 'function' && !window[fnName]._timePatchedV6) {
-      const orig = window[fnName];
-      window[fnName] = async function (action, payload, ...rest) {
-        let nextPayload = payload;
-        let meta = null;
-
-        if (action === 'saveInternetPlan') {
-          const timeInput = document.getElementById('internetAlertTime');
-          const rowInput = document.getElementById('internetEditRowIndex') || document.getElementById('internetPlanRowIndex');
-          const nameInput = document.getElementById('internetPlanName');
-
-          const chosen =
-            parseHHMM(payload && payload.alertTime) ||
-            parseHHMM(timeInput && timeInput.value) ||
-            (latestSubmit && parseHHMM(latestSubmit.alertTime)) ||
-            DEFAULT_TIME;
-
-          meta = {
-            rowIndex: Number((payload && payload.rowIndex) || (rowInput && rowInput.value) || (latestSubmit && latestSubmit.rowIndex) || 0),
-            planName: String((payload && payload.planName) || (nameInput && nameInput.value) || (latestSubmit && latestSubmit.planName) || '').trim(),
-            alertTime: chosen
-          };
-
-          nextPayload = Object.assign({}, payload || {}, {
-            alertTime: chosen,
-            notifyTime: chosen
-          });
-          writeTimeCache(meta, chosen);
-        }
-
-        const res = await orig.call(this, action, nextPayload, ...rest);
-
-        if (action === 'saveInternetPlan' || action === 'getInternetPlans') {
-          const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : null);
-          if (list) {
-            normalizeList(list, meta || latestSubmit);
-            setTimeout(refreshUI, 50);
-          }
-        } else if (action === 'getAllAppData' || action === 'getInitialData') {
-          const rawPlans =
-            (res && Array.isArray(res.internetPlans) && res.internetPlans) ||
-            (res && res.data && Array.isArray(res.data.internetPlans) && res.data.internetPlans) ||
-            null;
-          if (rawPlans) {
-            normalizeList(rawPlans, null);
-            setTimeout(refreshUI, 80);
-          }
-        }
-
-        return res;
-      };
-      window[fnName]._timePatchedV6 = true;
-    }
-  });
-
-  [120, 450, 1200].forEach(function (delay) {
-    setTimeout(refreshUI, delay);
-  });
-})();
-</script>
 </body>
 </html>
