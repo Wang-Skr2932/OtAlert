@@ -1150,6 +1150,68 @@
       return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
     }
 
+    function getCurrentYMString() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function initMonthDropdown(schedules) {
+      const select = document.getElementById('filterMonth');
+      if (!select) return;
+
+      const currentYM = getCurrentYMString();
+      const prevSelected = select.value;
+      const monthsSet = new Set([currentYM]);
+
+      (schedules || []).forEach(item => {
+        if (item && item.date && /^\d{4}-\d{2}/.test(item.date)) {
+          monthsSet.add(item.date.substring(0, 7));
+        }
+      });
+
+      const sortedMonths = Array.from(monthsSet).sort().reverse();
+      const thaiMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+      select.innerHTML = '<option value="ALL">ทุกเดือน</option>';
+      sortedMonths.forEach(ym => {
+        const [y, m] = ym.split('-');
+        const mIdx = parseInt(m, 10) - 1;
+        const label = (mIdx >= 0 && mIdx < 12)
+          ? `${thaiMonths[mIdx]} ${parseInt(y, 10) + 543}`
+          : ym;
+        const safeYm = escapeHtml(ym);
+        const safeLabel = escapeHtml(label);
+        select.innerHTML += `<option value="${safeYm}">${safeLabel}</option>`;
+      });
+
+      // เปิดหน้าแรกหรือเมื่อยังเป็น ALL ให้ตั้งเป็นเดือนปัจจุบันเสมอ
+      if (!prevSelected || prevSelected === 'ALL') {
+        select.value = sortedMonths.includes(currentYM) ? currentYM : 'ALL';
+      } else if (sortedMonths.includes(prevSelected)) {
+        select.value = prevSelected;
+      } else {
+        select.value = currentYM;
+      }
+
+      if (/^\d{4}-\d{2}$/.test(select.value)) {
+        const [sy, sm] = select.value.split('-');
+        currentCalDate = new Date(parseInt(sy, 10), parseInt(sm, 10) - 1, 1);
+      } else {
+        currentCalDate = new Date();
+      }
+    }
+
+    function applyLoadedState() {
+      const data = (typeof globalData !== 'undefined' && globalData) ? globalData : {};
+      initMonthDropdown(data.schedules || []);
+
+      if (typeof renderDashboard === 'function') renderDashboard();
+      if (typeof renderStaffDropdown === 'function') renderStaffDropdown();
+      if (typeof renderMiniCalendar === 'function') renderMiniCalendar();
+      if (typeof renderInternetPlanList === 'function') renderInternetPlanList();
+      if (typeof updateMonthlySalaryEstimate === 'function') updateMonthlySalaryEstimate();
+    }
+
     function getApiConfig() {
       const cfg = window.APP_CONFIG || {};
       let storedUrl = '';
@@ -2551,15 +2613,6 @@
       }
     }
 
-    function applyLoadedState() {
-      initMonthDropdown(globalData.schedules || []);
-      renderDashboard();
-      renderStaffDropdown();
-      renderMiniCalendar();
-      renderInternetPlanList();
-      updateMonthlySalaryEstimate();
-    }
-
     // --- Boot ---
     document.addEventListener('DOMContentLoaded', () => {
       initSavedTheme();
@@ -2797,25 +2850,6 @@
           alert('โหลดข้อมูลไม่สำเร็จ: ' + error.message);
         }
       }
-    }
-
-    function initMonthDropdown(schedules) {
-      const select = document.getElementById('filterMonth');
-      const currentSelected = select.value;
-      const monthsSet = new Set();
-      schedules.forEach(item => { if (item.date) monthsSet.add(item.date.substring(0, 7)); });
-
-      const sortedMonths = Array.from(monthsSet).sort().reverse();
-      select.innerHTML = '<option value="ALL">ทุกเดือน</option>';
-      const thaiMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-
-      sortedMonths.forEach(ym => {
-        const [y, m] = ym.split('-');
-        const thaiStr = `${thaiMonths[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
-        select.innerHTML += `<option value="${escapeHtml(ym)}">${escapeHtml(thaiStr)}</option>`;
-      });
-
-      if (sortedMonths.includes(currentSelected) || currentSelected === 'ALL') select.value = currentSelected;
     }
 
     function renderStaffDropdown() {
