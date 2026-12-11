@@ -545,6 +545,7 @@
           <select id="filterMonth" class="form-select form-select-sm w-auto bg-white text-dark border-0 fw-semibold shadow-sm" style="font-size: 0.7rem; padding-right: 1.35rem;" onchange="filterDataByMonth()">
             <option value="ALL">ทุกเดือน</option>
           </select>
+          <button type="button" class="header-icon-btn" title="ตั้งค่าแจ้งเตือน LINE & GAS" onclick="openLineAlertModal()">🔔</button>
           <button type="button" class="header-icon-btn" title="รีเฟรชข้อมูล" onclick="loadData()">🔄</button>
           <button type="button" class="header-icon-btn" title="ตั้งค่าเชื่อมต่อ API" onclick="openApiSettingsModal()">⚙️</button>
         </div>
@@ -809,6 +810,60 @@
     </a>
   </div>
 
+  <!-- LINE & GAS Alert Trigger Modal -->
+  <div class="modal fade" id="lineAlertModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold theme-accent-text" style="font-size: 1rem;">🔔 ตั้งค่าแจ้งเตือน LINE & Apps Script</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="p-2 border rounded bg-light mb-3" style="font-size: 0.78rem;">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="theme-accent-text">⏱️ สถานะตัวตั้งเวลา (GAS Trigger)</strong>
+              <button type="button" class="btn btn-sm btn-link p-0" style="font-size: 0.72rem;" onclick="loadAlertTriggerStatus()">รีเฟรช</button>
+            </div>
+            <div id="gasTriggerStatusBox" class="text-muted">กำลังตรวจสอบสถานะจาก Google Apps Script...</div>
+            <button type="button" id="installTriggersBtn" class="btn btn-sm btn-primary w-100 fw-bold mt-2" onclick="installGasTriggersFromUI()">⚡ ติดตั้ง / อัปเดตตัวตั้งเวลาอัตโนมัติ (GAS)</button>
+          </div>
+
+          <div class="p-2 border rounded bg-white mb-3" style="font-size: 0.78rem;">
+            <label class="form-label fw-bold theme-accent-text mb-1">👥 ขอบเขตแจ้งเตือนเวรและการลาใน LINE</label>
+            <div class="d-flex gap-2">
+              <select id="alertScopeSelect" class="form-select form-select-sm">
+                <option value="ALL">ทุกคนที่บันทึกในปฏิทิน</option>
+                <option value="TARGET_ONLY">เฉพาะสุกรี (EMP001)</option>
+              </select>
+              <button type="button" id="saveAlertScopeBtn" class="btn btn-sm btn-outline-primary theme-outline-btn fw-bold flex-shrink-0" onclick="saveAlertScopeFromUI()">บันทึก</button>
+            </div>
+          </div>
+
+          <div class="p-2 border rounded bg-white mb-2" style="font-size: 0.78rem;">
+            <div class="fw-bold theme-accent-text mb-2">📲 ทดสอบส่งแจ้งเตือนเข้า LINE ทันที</div>
+            <div class="vstack gap-2">
+              <button type="button" id="testAdvanceDutyBtn" class="btn btn-sm btn-outline-success fw-bold" onclick="testDutyAlertFromUI('advance')">🔔 ทดสอบแจ้งเวร/ลาพรุ่งนี้ (รอบ 16:30 น.)</button>
+              <button type="button" id="testTodayDutyBtn" class="btn btn-sm btn-outline-danger fw-bold" onclick="testDutyAlertFromUI('today')">🚨 ทดสอบแจ้งเวร/ลาวันนี้ (รอบ 06:00 น.)</button>
+              <button type="button" id="testInternetTodayBtn" class="btn btn-sm btn-outline-primary theme-outline-btn fw-bold" onclick="testDutyAlertFromUI('internet')">📶 ตรวจและส่งแจ้งเตือนต่อเน็ตวันนี้</button>
+            </div>
+          </div>
+
+          <div id="lineAlertActionResult" class="small mt-2"></div>
+
+          <div class="mt-2 text-muted" style="font-size: 0.71rem;">
+            <strong>ตารางเวลาทำงานอัตโนมัติ (เวลาไทย):</strong>
+            <ul class="mb-0 ps-3 mt-1">
+              <li><strong>16:30 น.</strong> — แจ้งเตือนเวรและการลาล่วงหน้า 1 วัน</li>
+              <li><strong>06:00 น.</strong> — แจ้งเตือนเวรและการลาตอนเช้าของวันนั้น</li>
+              <li><strong>08:30 น. (วันสิ้นเดือน)</strong> — สรุปวันทำการและวันลาประจำเดือน</li>
+              <li><strong>ตามเวลาที่ตั้งในแพ็กเกจเน็ต</strong> — แจ้งเตือนต่อเน็ตอัตโนมัติ</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- API Settings Modal -->
   <div class="modal fade" id="apiSettingsModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -994,25 +1049,26 @@
             </div>
             <div class="row g-2 mb-2">
               <div class="col-4">
-                <label class="form-label mb-1" style="font-size: 0.78rem;">วันที่ต่อ (1-31) <span class="text-danger">*</span></label>
+                <label class="form-label mb-1" style="font-size: 0.75rem;">วันที่ต่อ (1-31) <span class="text-danger">*</span></label>
                 <input type="number" id="internetRenewDay" class="form-control form-control-sm" value="28" min="1" max="31" required>
               </div>
               <div class="col-4">
-                <label class="form-label mb-1" style="font-size: 0.78rem;">เตือนล่วงหน้า (วัน)</label>
+                <label class="form-label mb-1" style="font-size: 0.75rem;">เตือนล่วงหน้า (วัน)</label>
                 <input type="number" id="internetAdvanceDays" class="form-control form-control-sm" value="3" min="0" max="30" required>
               </div>
               <div class="col-4">
-                <label class="form-label mb-1" style="font-size: 0.78rem;">เวลาแจ้งเตือน</label>
-                <input type="time" id="internetAlertTime" class="form-control form-control-sm" value="08:00" step="60">
+                <label class="form-label mb-1" style="font-size: 0.75rem;">⏰ เวลาแจ้งเตือน <span class="text-danger">*</span></label>
+                <input type="time" id="internetAlertTime" class="form-control form-control-sm" value="09:00" required>
               </div>
             </div>
             <button type="submit" id="saveInternetPlanBtn" class="btn btn-primary w-100 btn-sm fw-bold">บันทึกแพ็กเกจลงชีต</button>
           </form>
 
-          <div class="d-flex gap-2 mb-3">
+          <div class="d-flex gap-2 mb-2">
             <button type="button" id="syncCalendarBtn" class="btn btn-sm btn-outline-primary flex-fill fw-bold theme-outline-btn" style="font-size: 0.75rem;" onclick="syncInternetToCalendarFromUI()">📅 บันทึกลง Google Calendar</button>
             <button type="button" id="testLineAlertBtn" class="btn btn-sm btn-outline-success flex-fill fw-bold" style="font-size: 0.75rem;" onclick="testInternetLineFromUI()">📲 ทดสอบส่ง LINE</button>
           </div>
+          <button type="button" class="btn btn-sm btn-light border w-100 mb-3 fw-semibold" style="font-size: 0.74rem;" onclick="internetPlanModal.hide(); openLineAlertModal();">🔔 ตั้งค่า/เช็กตัวตั้งเวลาส่ง LINE อัตโนมัติ (Apps Script)</button>
 
           <hr class="my-2">
           <h6 class="fw-bold mb-2 theme-accent-text" style="font-size: 0.85rem;">รายการแพ็กเกจเน็ตที่บันทึกไว้</h6>
@@ -1112,13 +1168,13 @@
     const API_KEY_STORAGE_KEY = 'dutyAppApiKey';
     const DATA_CACHE_STORAGE_KEY = 'dutyAppCachedBundle_v1';
     const INSTALL_DISMISSED_KEY = 'dutyAppInstallBannerDismissed';
-    const DEFAULT_INTERNET_ALERT_TIME = '08:00';
 
     let editModal;
     let holidayModal;
     let internetPlanModal;
     let expenseModal;
     let apiSettingsModal;
+    let lineAlertModal;
     let deferredInstallPrompt = null;
 
     let globalData = {};
@@ -1135,80 +1191,6 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
-    }
-
-    function normalizeInternetAlertTime(rawTime) {
-      if (rawTime instanceof Date && !isNaN(rawTime.getTime())) {
-        const hh = String(rawTime.getHours()).padStart(2, '0');
-        const mm = String(rawTime.getMinutes()).padStart(2, '0');
-        return `${hh}:${mm}`;
-      }
-      const match = String(rawTime || DEFAULT_INTERNET_ALERT_TIME).trim().match(/^(\d{1,2}):(\d{2})/);
-      if (!match) return DEFAULT_INTERNET_ALERT_TIME;
-      const hours = Math.min(23, Math.max(0, parseInt(match[1], 10)));
-      const minutes = Math.min(59, Math.max(0, parseInt(match[2], 10)));
-      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-    }
-
-    function getCurrentYMString() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    }
-
-    function initMonthDropdown(schedules) {
-      const select = document.getElementById('filterMonth');
-      if (!select) return;
-
-      const currentYM = getCurrentYMString();
-      const prevSelected = select.value;
-      const monthsSet = new Set([currentYM]);
-
-      (schedules || []).forEach(item => {
-        if (item && item.date && /^\d{4}-\d{2}/.test(item.date)) {
-          monthsSet.add(item.date.substring(0, 7));
-        }
-      });
-
-      const sortedMonths = Array.from(monthsSet).sort().reverse();
-      const thaiMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-
-      select.innerHTML = '<option value="ALL">ทุกเดือน</option>';
-      sortedMonths.forEach(ym => {
-        const [y, m] = ym.split('-');
-        const mIdx = parseInt(m, 10) - 1;
-        const label = (mIdx >= 0 && mIdx < 12)
-          ? `${thaiMonths[mIdx]} ${parseInt(y, 10) + 543}`
-          : ym;
-        const safeYm = escapeHtml(ym);
-        const safeLabel = escapeHtml(label);
-        select.innerHTML += `<option value="${safeYm}">${safeLabel}</option>`;
-      });
-
-      if (!prevSelected || prevSelected === 'ALL') {
-        select.value = sortedMonths.includes(currentYM) ? currentYM : 'ALL';
-      } else if (sortedMonths.includes(prevSelected)) {
-        select.value = prevSelected;
-      } else {
-        select.value = currentYM;
-      }
-
-      if (/^\d{4}-\d{2}$/.test(select.value)) {
-        const [sy, sm] = select.value.split('-');
-        currentCalDate = new Date(parseInt(sy, 10), parseInt(sm, 10) - 1, 1);
-      } else {
-        currentCalDate = new Date();
-      }
-    }
-
-    function applyLoadedState() {
-      const data = (typeof globalData !== 'undefined' && globalData) ? globalData : {};
-      initMonthDropdown(data.schedules || []);
-
-      if (typeof renderDashboard === 'function') renderDashboard();
-      if (typeof renderStaffDropdown === 'function') renderStaffDropdown();
-      if (typeof renderMiniCalendar === 'function') renderMiniCalendar();
-      if (typeof renderInternetPlanList === 'function') renderInternetPlanList();
-      if (typeof updateMonthlySalaryEstimate === 'function') updateMonthlySalaryEstimate();
     }
 
     function getApiConfig() {
@@ -1342,6 +1324,24 @@
             case 'testSendInternetLineAlert':
               runner.testSendInternetLineAlert();
               break;
+            case 'getAlertSettingsAndStatus':
+              runner.getAlertTriggersStatus();
+              break;
+            case 'setupAllLineAlertTriggers':
+              runner.setupAllLineAlertTriggers();
+              break;
+            case 'setAlertScope':
+              runner.setAlertScope(payload.scope);
+              break;
+            case 'sendAdvanceReminderOnlyOnDuty':
+              runner.sendAdvanceReminderOnlyOnDuty();
+              break;
+            case 'sendTodayDutyReminder':
+              runner.sendTodayDutyReminder();
+              break;
+            case 'checkMonthlyInternetRenewal':
+              runner.checkMonthlyInternetRenewal(payload.forceImmediate !== false);
+              break;
             default:
               reject(new Error('Unknown action: ' + action));
           }
@@ -1395,7 +1395,7 @@
       }
     }
 
-    // --- PWA Install Prompt & Service Worker Handling ---
+    // --- PWA Install Prompt Handling ---
     function isStandaloneApp() {
       return (
         window.matchMedia('(display-mode: standalone)').matches ||
@@ -1453,26 +1453,11 @@
     }
 
     function registerServiceWorker() {
-      if (!('serviceWorker' in navigator)) return;
-
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (refreshing) return;
-        refreshing = true;
-        window.location.reload();
-      });
-
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { scope: './' })
-          .then((reg) => {
-            if (reg.waiting) {
-              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-            }
-          })
-          .catch((err) => {
-            console.warn('SW registration skipped:', err);
-          });
-      });
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('SW registration skipped:', err);
+        });
+      }
     }
 
     // --- Theme Config ---
@@ -2254,7 +2239,7 @@
       document.getElementById('internetPlanAmount').value = '399';
       document.getElementById('internetRenewDay').value = '28';
       document.getElementById('internetAdvanceDays').value = '3';
-      document.getElementById('internetAlertTime').value = DEFAULT_INTERNET_ALERT_TIME;
+      document.getElementById('internetAlertTime').value = '09:00';
       populateInternetMonthSelect('ALL');
     }
 
@@ -2268,7 +2253,7 @@
       document.getElementById('internetPlanAmount').value = plan.amount;
       document.getElementById('internetRenewDay').value = plan.renewDay;
       document.getElementById('internetAdvanceDays').value = plan.advanceDays;
-      document.getElementById('internetAlertTime').value = normalizeInternetAlertTime(plan.alertTime);
+      document.getElementById('internetAlertTime').value = plan.alertTime || '09:00';
       populateInternetMonthSelect(plan.targetMonth || 'ALL');
     }
 
@@ -2282,12 +2267,12 @@
 
       container.innerHTML = currentInternetPlans.map(plan => {
         const monthText = formatInternetMonthLabel(plan.targetMonth);
-        const alertTimeText = normalizeInternetAlertTime(plan.alertTime);
+        const alertTimeText = plan.alertTime || '09:00';
         return `
           <div class="p-2 border rounded bg-white d-flex justify-content-between align-items-center gap-2" style="font-size: 0.78rem;">
             <div>
               <strong>📶 ${escapeHtml(plan.planName)}</strong> <span class="badge bg-light text-dark border" style="font-size: 0.68rem;">${escapeHtml(monthText)}</span><br>
-              <span class="text-muted">ยอด ${Number(plan.amount || 0).toLocaleString()} ฿ • ต่อวันที่ ${Number(plan.renewDay)} • เตือนล่วงหน้า ${Number(plan.advanceDays)} วัน • เวลา ${escapeHtml(alertTimeText)} น.</span>
+              <span class="text-muted">ยอด ${Number(plan.amount || 0).toLocaleString()} ฿ • ต่อวันที่ ${Number(plan.renewDay)} • ล่วงหน้า ${Number(plan.advanceDays)} วัน • ⏰ ${escapeHtml(alertTimeText)} น.</span>
             </div>
             <div class="d-flex gap-1 flex-shrink-0">
               <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 theme-outline-btn" style="font-size: 0.7rem;" onclick="startEditInternetPlan(${Number(plan.rowIndex)})">แก้ไข</button>
@@ -2411,12 +2396,136 @@
       document.querySelectorAll('#staffSummaryContainer .collapse.show').forEach(el => {
         el.classList.remove('show');
       });
-      [editModal, holidayModal, internetPlanModal, expenseModal, apiSettingsModal].forEach(m => {
+      [editModal, holidayModal, internetPlanModal, expenseModal, apiSettingsModal, lineAlertModal].forEach(m => {
         if (m && typeof m.hide === 'function') {
           try { m.hide(); } catch (e) {}
         }
       });
       switchTab('calendar');
+    }
+
+    function openLineAlertModal() {
+      document.getElementById('lineAlertActionResult').innerHTML = '';
+      lineAlertModal.show();
+      loadAlertTriggerStatus();
+    }
+
+    function renderAlertTriggerStatusUI(status) {
+      const box = document.getElementById('gasTriggerStatusBox');
+      const scopeEl = document.getElementById('alertScopeSelect');
+      if (scopeEl && status && status.alertScope) {
+        scopeEl.value = status.alertScope;
+      }
+      if (!box) return;
+
+      if (!status) {
+        box.innerHTML = '<span class="text-danger">ไม่สามารถอ่านสถานะจาก Google Apps Script ได้</span>';
+        return;
+      }
+
+      if (status.permissionError) {
+        box.innerHTML = `<span class="text-warning-emphasis">⚠️ ต้องให้สิทธิ์ Trigger ใน Apps Script Editor ก่อน (รันฟังก์ชัน <code>setupAllLineAlertTriggers</code> ใน Apps Script 1 ครั้ง): ${escapeHtml(status.permissionError)}</span>`;
+        return;
+      }
+
+      const activeBadge = status.installed
+        ? '<span class="badge bg-success">✅ เปิดทำงานอัตโนมัติแล้ว (เช็กทุก 5 นาที)</span>'
+        : '<span class="badge bg-danger">❌ ยังไม่ได้ติดตั้งตัวตั้งเวลาใน Apps Script</span>';
+      const flags = status.sentTodayFlags || {};
+      box.innerHTML = `
+        <div class="mb-1">${activeBadge}</div>
+        <div class="text-muted" style="font-size: 0.72rem;">
+          เวลาเซิร์ฟเวอร์ (ไทย): <strong>${escapeHtml(status.serverTimeBangkok || '-')}</strong><br>
+          วันนี้: รอบ 06:00 ${flags.morning0600 ? '✅ ส่งแล้ว' : '⏳ รอ/ยังไม่ถึง'} • รอบ 16:30 ${flags.advance1630 ? '✅ ส่งแล้ว' : '⏳ รอ/ยังไม่ถึง'}
+        </div>
+      `;
+    }
+
+    async function loadAlertTriggerStatus() {
+      const box = document.getElementById('gasTriggerStatusBox');
+      if (box) box.innerHTML = 'กำลังตรวจสอบสถานะจาก Google Apps Script...';
+      try {
+        const status = await callApi('getAlertSettingsAndStatus');
+        renderAlertTriggerStatusUI(status);
+      } catch (err) {
+        if (box) {
+          box.innerHTML = `<span class="text-danger">❌ ตรวจสอบไม่ได้: ${escapeHtml(err.message)}</span>`;
+        }
+      }
+    }
+
+    async function installGasTriggersFromUI() {
+      const btn = document.getElementById('installTriggersBtn');
+      const resultEl = document.getElementById('lineAlertActionResult');
+      btn.disabled = true;
+      btn.innerText = 'กำลังติดตั้ง Trigger บน Apps Script...';
+      if (resultEl) resultEl.innerHTML = '';
+
+      try {
+        const status = await callApi('setupAllLineAlertTriggers');
+        renderAlertTriggerStatusUI(status);
+        if (resultEl) {
+          resultEl.innerHTML = '<div class="alert alert-success py-1 px-2 mb-0">✅ ติดตั้งตัวตั้งเวลาอัตโนมัติใน Google Apps Script เรียบร้อยแล้ว!</div>';
+        }
+      } catch (err) {
+        if (resultEl) {
+          resultEl.innerHTML = `<div class="alert alert-warning py-1 px-2 mb-0">⚠️ ไม่สามารถสั่งสร้างจากหน้าเว็บได้โดยตรง (${escapeHtml(err.message)}) — กรุณากดรันฟังก์ชัน <code>setupAllLineAlertTriggers</code> ในหน้า Google Apps Script Editor 1 ครั้งเพื่อให้สิทธิ์ Trigger ครับ</div>`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '⚡ ติดตั้ง / อัปเดตตัวตั้งเวลาอัตโนมัติ (GAS)';
+      }
+    }
+
+    async function saveAlertScopeFromUI() {
+      const btn = document.getElementById('saveAlertScopeBtn');
+      const scope = document.getElementById('alertScopeSelect').value;
+      const resultEl = document.getElementById('lineAlertActionResult');
+      btn.disabled = true;
+      btn.innerText = 'กำลังบันทึก...';
+      try {
+        const status = await callApi('setAlertScope', { scope });
+        renderAlertTriggerStatusUI(status);
+        if (resultEl) {
+          resultEl.innerHTML = '<div class="alert alert-success py-1 px-2 mb-0">✅ บันทึกขอบเขตการแจ้งเตือนแล้ว</div>';
+        }
+      } catch (err) {
+        alert('บันทึกขอบเขตไม่สำเร็จ: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'บันทึก';
+      }
+    }
+
+    async function testDutyAlertFromUI(mode) {
+      const resultEl = document.getElementById('lineAlertActionResult');
+      const btnMap = {
+        advance: { id: 'testAdvanceDutyBtn', action: 'sendAdvanceReminderOnlyOnDuty', label: '🔔 ทดสอบแจ้งเวร/ลาพรุ่งนี้ (รอบ 16:30 น.)' },
+        today: { id: 'testTodayDutyBtn', action: 'sendTodayDutyReminder', label: '🚨 ทดสอบแจ้งเวร/ลาวันนี้ (รอบ 06:00 น.)' },
+        internet: { id: 'testInternetTodayBtn', action: 'checkMonthlyInternetRenewal', label: '📶 ตรวจและส่งแจ้งเตือนต่อเน็ตวันนี้' }
+      };
+      const cfg = btnMap[mode];
+      if (!cfg) return;
+      const btn = document.getElementById(cfg.id);
+      btn.disabled = true;
+      btn.innerText = 'กำลังส่ง...';
+      if (resultEl) resultEl.innerHTML = '';
+
+      try {
+        const res = await callApi(cfg.action, mode === 'internet' ? { forceImmediate: true } : {});
+        const msg = (res && res.message) ? res.message : 'ดำเนินการเรียบร้อย';
+        const css = (res && res.sent) ? 'alert-success' : 'alert-info';
+        if (resultEl) {
+          resultEl.innerHTML = `<div class="alert ${css} py-1 px-2 mb-0">${escapeHtml(msg)}</div>`;
+        }
+      } catch (err) {
+        if (resultEl) {
+          resultEl.innerHTML = `<div class="alert alert-danger py-1 px-2 mb-0">❌ ผิดพลาด: ${escapeHtml(err.message)}</div>`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerText = cfg.label;
+      }
     }
 
     function loadSalarySettings() {
@@ -2612,6 +2721,15 @@
       }
     }
 
+    function applyLoadedState() {
+      initMonthDropdown(globalData.schedules || []);
+      renderDashboard();
+      renderStaffDropdown();
+      renderMiniCalendar();
+      renderInternetPlanList();
+      updateMonthlySalaryEstimate();
+    }
+
     // --- Boot ---
     document.addEventListener('DOMContentLoaded', () => {
       initSavedTheme();
@@ -2623,6 +2741,7 @@
       internetPlanModal = new bootstrap.Modal(document.getElementById('internetPlanModal'));
       expenseModal = new bootstrap.Modal(document.getElementById('expenseModal'));
       apiSettingsModal = new bootstrap.Modal(document.getElementById('apiSettingsModal'));
+      lineAlertModal = new bootstrap.Modal(document.getElementById('lineAlertModal'));
 
       populateInternetMonthSelect('ALL');
       populateExpenseMonthSelect(getCurrentTargetYMString());
@@ -2725,8 +2844,8 @@
         const amount = parseFloat(document.getElementById('internetPlanAmount').value) || 0;
         const renewDay = parseInt(document.getElementById('internetRenewDay').value, 10) || 1;
         const advanceDays = parseInt(document.getElementById('internetAdvanceDays').value, 10) || 0;
-        const alertTime = normalizeInternetAlertTime(document.getElementById('internetAlertTime').value);
         const targetMonth = document.getElementById('internetTargetMonth').value || 'ALL';
+        const alertTime = document.getElementById('internetAlertTime').value || '09:00';
         if (!planName) return;
 
         const btn = document.getElementById('saveInternetPlanBtn');
@@ -2740,8 +2859,8 @@
             amount,
             renewDay,
             advanceDays,
-            alertTime,
-            targetMonth
+            targetMonth,
+            alertTime
           });
           currentInternetPlans = Array.isArray(list) ? list : [];
           resetInternetPlanForm();
@@ -2780,6 +2899,7 @@
         }
       });
 
+      // แสดงข้อมูลแคชทันทีถ้ามี แล้วค่อยซิงค์จากเซิร์ฟเวอร์
       loadCachedBundle();
       loadData();
     });
@@ -2848,6 +2968,25 @@
           alert('โหลดข้อมูลไม่สำเร็จ: ' + error.message);
         }
       }
+    }
+
+    function initMonthDropdown(schedules) {
+      const select = document.getElementById('filterMonth');
+      const currentSelected = select.value;
+      const monthsSet = new Set();
+      schedules.forEach(item => { if (item.date) monthsSet.add(item.date.substring(0, 7)); });
+
+      const sortedMonths = Array.from(monthsSet).sort().reverse();
+      select.innerHTML = '<option value="ALL">ทุกเดือน</option>';
+      const thaiMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+      sortedMonths.forEach(ym => {
+        const [y, m] = ym.split('-');
+        const thaiStr = `${thaiMonths[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
+        select.innerHTML += `<option value="${escapeHtml(ym)}">${escapeHtml(thaiStr)}</option>`;
+      });
+
+      if (sortedMonths.includes(currentSelected) || currentSelected === 'ALL') select.value = currentSelected;
     }
 
     function renderStaffDropdown() {
@@ -3044,11 +3183,19 @@
         let totalStaffShifts = cTotal + uTotal;
         let totalStaffMoney = stat.completedMoney + stat.upcomingMoney;
         const safeId = escapeHtml(empId).replace(/[^a-zA-Z0-9_-]/g, '_');
-        const hideLeaveAndShiftDetails =
-          String(stat.name || '').includes('ซูซาณีย์ แตบาตู') &&
-          String(stat.dept || '').toLowerCase().includes('refer vip');
 
-        const detailsHtml = hideLeaveAndShiftDetails ? '' : `
+        hasStaffData = true;
+        summaryContainer.innerHTML += `
+          <div class="p-2 staff-card mb-2" style="border-radius: 12px;">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <strong>${escapeHtml(stat.name)}</strong> <small class="text-muted">(${escapeHtml(stat.dept || 'พนักงาน')})</small>
+              </div>
+              <div class="text-end">
+                <span class="badge total-badge" style="font-size: 0.7rem;">รวม ${totalStaffShifts} เวร (${totalStaffMoney.toLocaleString()} ฿)</span>
+              </div>
+            </div>
+
             <div class="mt-2 pt-1 border-top">
               <a data-bs-toggle="collapse" href="#staffDetails_${safeId}" role="button" aria-expanded="false" class="text-decoration-none d-flex justify-content-between align-items-center theme-accent-text" style="font-size: 0.75rem; font-weight: 500;">
                 <span>📊 รายละเอียดเวรและวันลา</span>
@@ -3070,20 +3217,6 @@
                 </div>
               </div>
             </div>
-        `;
-
-        hasStaffData = true;
-        summaryContainer.innerHTML += `
-          <div class="p-2 staff-card mb-2" style="border-radius: 12px;">
-            <div class="d-flex justify-content-between align-items-center">
-              <div>
-                <strong>${escapeHtml(stat.name)}</strong> <small class="text-muted">(${escapeHtml(stat.dept || 'พนักงาน')})</small>
-              </div>
-              <div class="text-end">
-                <span class="badge total-badge" style="font-size: 0.7rem;">รวม ${totalStaffShifts} เวร (${totalStaffMoney.toLocaleString()} ฿)</span>
-              </div>
-            </div>
-            ${detailsHtml}
           </div>
         `;
       });
@@ -3244,8 +3377,7 @@
 
             if (dayInternetPlans.length > 0) {
               dayInternetPlans.forEach(p => {
-                const tStr = normalizeInternetAlertTime(p.alertTime);
-                contentHtml += `<div class="internet-renew-pill" title="${escapeHtml(p.planName)} (${Number(p.amount || 0).toLocaleString()} ฿ • เวลา ${escapeHtml(tStr)} น.)">📶 ${escapeHtml(p.planName)} ${escapeHtml(tStr)}</div>`;
+                contentHtml += `<div class="internet-renew-pill" title="${escapeHtml(p.planName)} (${Number(p.amount || 0).toLocaleString()} ฿ • ⏰ ${escapeHtml(p.alertTime || '09:00')} น.)">📶 ${escapeHtml(p.planName)}</div>`;
               });
             }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'duty-roster-pwa-v2';
+const CACHE_NAME = 'duty-roster-pwa-v4';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
