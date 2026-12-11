@@ -1183,6 +1183,12 @@
     let currentMonthInternetMap = {};
     let currentMonthlyExpenses = [];
     let currentScheduleStaffFilter = 'ALL';
+    let hasUserSelectedMonthFilter = false;
+
+    function getTodayYearMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
 
     function escapeHtml(val) {
       return String(val === undefined || val === null ? '' : val)
@@ -2390,6 +2396,13 @@
     }
 
     function resetToInitialHomeView() {
+      hasUserSelectedMonthFilter = false;
+      currentCalDate = new Date();
+      const filterEl = document.getElementById('filterMonth');
+      const currentYM = getTodayYearMonthKey();
+      if (filterEl && Array.from(filterEl.options).some(o => o.value === currentYM)) {
+        filterEl.value = currentYM;
+      }
       applySalaryVisibility(false);
       applyExpenseSubVisibility(false);
       applyStaffSummaryVisibility(false);
@@ -2401,6 +2414,11 @@
           try { m.hide(); } catch (e) {}
         }
       });
+      if (globalData && globalData.schedules) {
+        renderDashboard();
+        renderMiniCalendar();
+        updateMonthlySalaryEstimate();
+      }
       switchTab('calendar');
     }
 
@@ -2449,7 +2467,11 @@
         renderAlertTriggerStatusUI(status);
       } catch (err) {
         if (box) {
-          box.innerHTML = `<span class="text-danger">❌ ตรวจสอบไม่ได้: ${escapeHtml(err.message)}</span>`;
+          const msg = err && err.message ? err.message : String(err);
+          const deployHint = msg.includes('ไม่รู้จักคำสั่ง API')
+            ? '<br><small class="text-muted">💡 วิธีแก้: นำไฟล์ <strong>รหัส.gs</strong> และ <strong>InternetAlert.gs</strong> ล่าสุดไปวางทับใน Apps Script → ลบไฟล์ <code>config.gs</code> (ถ้ามี) → กด <strong>ทำให้ใช้งานได้ (Deploy) → จัดการการทำให้ใช้งานได้ → แก้ไข → เลือก "เวอร์ชันใหม่"</strong></small>'
+            : '';
+          box.innerHTML = `<span class="text-danger">❌ ตรวจสอบไม่ได้: ${escapeHtml(msg)}</span>${deployHint}`;
         }
       }
     }
@@ -2973,7 +2995,8 @@
     function initMonthDropdown(schedules) {
       const select = document.getElementById('filterMonth');
       const currentSelected = select.value;
-      const monthsSet = new Set();
+      const currentYM = getTodayYearMonthKey();
+      const monthsSet = new Set([currentYM]);
       schedules.forEach(item => { if (item.date) monthsSet.add(item.date.substring(0, 7)); });
 
       const sortedMonths = Array.from(monthsSet).sort().reverse();
@@ -2986,7 +3009,13 @@
         select.innerHTML += `<option value="${escapeHtml(ym)}">${escapeHtml(thaiStr)}</option>`;
       });
 
-      if (sortedMonths.includes(currentSelected) || currentSelected === 'ALL') select.value = currentSelected;
+      if (!hasUserSelectedMonthFilter) {
+        select.value = currentYM;
+      } else if (sortedMonths.includes(currentSelected) || currentSelected === 'ALL') {
+        select.value = currentSelected;
+      } else {
+        select.value = currentYM;
+      }
     }
 
     function renderStaffDropdown() {
@@ -3012,7 +3041,14 @@
     }
 
     function filterDataByMonth() {
+      hasUserSelectedMonthFilter = true;
+      const selectedMonth = document.getElementById('filterMonth').value;
+      if (selectedMonth && selectedMonth !== 'ALL' && /^\d{4}-\d{2}$/.test(selectedMonth)) {
+        const [y, m] = selectedMonth.split('-');
+        currentCalDate = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
+      }
       renderDashboard();
+      renderMiniCalendar();
       updateMonthlySalaryEstimate();
     }
 
@@ -3226,12 +3262,6 @@
       }
 
       renderScheduleTableOnly();
-
-      if (selectedMonth !== 'ALL') {
-        const [y, m] = selectedMonth.split('-');
-        currentCalDate = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
-        renderMiniCalendar();
-      }
     }
 
     function uploadQuickImage(input, rowIndex) {
@@ -3418,6 +3448,13 @@
 
     function changeMonth(direction) {
       currentCalDate.setMonth(currentCalDate.getMonth() + direction);
+      const filterEl = document.getElementById('filterMonth');
+      const ym = `${currentCalDate.getFullYear()}-${String(currentCalDate.getMonth() + 1).padStart(2, '0')}`;
+      if (filterEl && filterEl.value !== 'ALL' && Array.from(filterEl.options).some(o => o.value === ym)) {
+        filterEl.value = ym;
+        hasUserSelectedMonthFilter = true;
+        renderDashboard();
+      }
       renderMiniCalendar();
     }
 

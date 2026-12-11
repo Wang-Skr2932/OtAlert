@@ -1,9 +1,8 @@
 /**
  * ค่าตั้งต้นสำหรับเชื่อมต่อ Google Apps Script JSON API
- * คุณสามารถใส่ Web App URL ที่นี่ก่อนอัปโหลดขึ้นโฮสต์ (GitHub Pages / Cloudflare Pages)
- * หรือเว้นว่างไว้แล้วไปกรอกในหน้า ⚙️ ตั้งค่า API บนมือถือก็ได้ (ระบบจะจำไว้ใน localStorage)
+ * ใช้เฉพาะฝั่งเว็บ PWA (GitHub Pages) — ไม่ต้องนำไฟล์นี้ไปใส่ใน Google Apps Script
  */
-window.APP_CONFIG = {
+var APP_CONFIG = {
   API_URL: '',
   API_KEY: ''
 };
