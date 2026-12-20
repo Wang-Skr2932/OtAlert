@@ -844,6 +844,7 @@
             <div class="vstack gap-2">
               <button type="button" id="testAdvanceDutyBtn" class="btn btn-sm btn-outline-success fw-bold" onclick="testDutyAlertFromUI('advance')">🔔 ทดสอบแจ้งเวร/ลาพรุ่งนี้ (รอบ 16:30 น.)</button>
               <button type="button" id="testTodayDutyBtn" class="btn btn-sm btn-outline-danger fw-bold" onclick="testDutyAlertFromUI('today')">🚨 ทดสอบแจ้งเวร/ลาวันนี้ (รอบ 06:00 น.)</button>
+              <button type="button" id="testEomAlertBtn" class="btn btn-sm btn-outline-secondary fw-bold" onclick="testDutyAlertFromUI('eom')">📊 ทดสอบส่งสรุปวันทำการสิ้นเดือน (08:30 น.)</button>
               <button type="button" id="testInternetTodayBtn" class="btn btn-sm btn-outline-primary theme-outline-btn fw-bold" onclick="testDutyAlertFromUI('internet')">📶 ตรวจและส่งแจ้งเตือนต่อเน็ตวันนี้</button>
             </div>
           </div>
@@ -1348,6 +1349,12 @@
             case 'checkMonthlyInternetRenewal':
               runner.checkMonthlyInternetRenewal(payload.forceImmediate !== false);
               break;
+            case 'testSendEndOfMonthSummary':
+              runner.testSendEndOfMonthSummary(payload.year, payload.monthIndex0);
+              break;
+            case 'previewEndOfMonthSummary':
+              runner.previewEndOfMonthSummary(payload.year, payload.monthIndex0);
+              break;
             default:
               reject(new Error('Unknown action: ' + action));
           }
@@ -1389,7 +1396,10 @@
         });
         const json = await res.json();
         if (json && json.ok) {
-          resultEl.innerHTML = '<span class="text-success fw-semibold">✅ เชื่อมต่อสำเร็จ! พร้อมใช้งาน</span>';
+          const isNewApi = json.data && json.data.hasAlertTriggersApi;
+          resultEl.innerHTML = isNewApi
+            ? '<span class="text-success fw-semibold">✅ เชื่อมต่อสำเร็จ! (Apps Script เป็นเวอร์ชันล่าสุดพร้อมระบบแจ้งเตือน)</span>'
+            : '<span class="text-warning-emphasis fw-semibold">⚠️ เชื่อมต่อได้ แต่ URL นี้ยังชี้ไปที่โค้ด Apps Script เวอร์ชันเก่า! กรุณา Deploy → จัดการการทำให้ใช้งานได้ → แก้ไข → เลือก "เวอร์ชันใหม่" หรือวาง URL ใหม่</span>';
         } else {
           resultEl.innerHTML = `<span class="text-danger">❌ ${escapeHtml((json && json.error) || 'เชื่อมต่อไม่สำเร็จ')}</span>`;
         }
@@ -2450,11 +2460,13 @@
         ? '<span class="badge bg-success">✅ เปิดทำงานอัตโนมัติแล้ว (เช็กทุก 5 นาที)</span>'
         : '<span class="badge bg-danger">❌ ยังไม่ได้ติดตั้งตัวตั้งเวลาใน Apps Script</span>';
       const flags = status.sentTodayFlags || {};
+      const lastWork = flags.lastWorkingDayOfMonth ? escapeHtml(flags.lastWorkingDayOfMonth) : '-';
       box.innerHTML = `
         <div class="mb-1">${activeBadge}</div>
         <div class="text-muted" style="font-size: 0.72rem;">
           เวลาเซิร์ฟเวอร์ (ไทย): <strong>${escapeHtml(status.serverTimeBangkok || '-')}</strong><br>
-          วันนี้: รอบ 06:00 ${flags.morning0600 ? '✅ ส่งแล้ว' : '⏳ รอ/ยังไม่ถึง'} • รอบ 16:30 ${flags.advance1630 ? '✅ ส่งแล้ว' : '⏳ รอ/ยังไม่ถึง'}
+          วันนี้: รอบ 06:00 ${flags.morning0600 ? '✅ ส่งแล้ว' : '⏳ รอ/ยังไม่ถึง'} • รอบ 16:30 ${flags.advance1630 ? '✅ ส่งแล้ว' : '⏳ รอ/ยังไม่ถึง'} • สิ้นเดือน 08:30 ${flags.eom0830 ? '✅ ส่งแล้ว' : '⏳ รอ/ยังไม่ถึง'}<br>
+          วันทำการสุดท้ายของเดือนนี้: <strong>${lastWork}</strong>
         </div>
       `;
     }
@@ -2468,8 +2480,18 @@
       } catch (err) {
         if (box) {
           const msg = err && err.message ? err.message : String(err);
+          const { apiUrl } = getApiConfig();
           const deployHint = msg.includes('ไม่รู้จักคำสั่ง API')
-            ? '<br><small class="text-muted">💡 วิธีแก้: นำไฟล์ <strong>รหัส.gs</strong> และ <strong>InternetAlert.gs</strong> ล่าสุดไปวางทับใน Apps Script → ลบไฟล์ <code>config.gs</code> (ถ้ามี) → กด <strong>ทำให้ใช้งานได้ (Deploy) → จัดการการทำให้ใช้งานได้ → แก้ไข → เลือก "เวอร์ชันใหม่"</strong></small>'
+            ? `<div class="mt-2 p-2 bg-white border rounded text-dark" style="font-size:0.72rem;">
+                <strong>สาเหตุ:</strong> ลิงก์ Web App URL ที่แอปกำลังเรียก ยังเป็น <strong>Deployment เวอร์ชันเก่า</strong> บน Google Apps Script<br>
+                <div class="text-truncate text-muted my-1">URL ปัจจุบัน: <code>${escapeHtml(apiUrl || '(embedded GAS)')}</code></div>
+                <strong>วิธีแก้ (ทำตาม 2 ข้อนี้):</strong>
+                <ol class="ps-3 mb-2">
+                  <li>ใน Apps Script กด <strong>ทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → ไอคอนดินสอ (แก้ไข) → ตรง Version เลือก "เวอร์ชันใหม่ (New version)" → กด ทำให้ใช้งานได้</strong></li>
+                  <li>ถ้ากดสร้าง New deployment ไปแล้ว ให้คัดลอก URL <code>/exec</code> ใหม่มาวางในปุ่มด้านล่าง</li>
+                </ol>
+                <button type="button" class="btn btn-sm btn-warning fw-bold w-100" onclick="lineAlertModal.hide(); openApiSettingsModal();">⚙️ ตรวจสอบ / เปลี่ยน Web App URL</button>
+              </div>`
             : '';
           box.innerHTML = `<span class="text-danger">❌ ตรวจสอบไม่ได้: ${escapeHtml(msg)}</span>${deployHint}`;
         }
@@ -2524,6 +2546,7 @@
       const btnMap = {
         advance: { id: 'testAdvanceDutyBtn', action: 'sendAdvanceReminderOnlyOnDuty', label: '🔔 ทดสอบแจ้งเวร/ลาพรุ่งนี้ (รอบ 16:30 น.)' },
         today: { id: 'testTodayDutyBtn', action: 'sendTodayDutyReminder', label: '🚨 ทดสอบแจ้งเวร/ลาวันนี้ (รอบ 06:00 น.)' },
+        eom: { id: 'testEomAlertBtn', action: 'testSendEndOfMonthSummary', label: '📊 ทดสอบส่งสรุปวันทำการสิ้นเดือน (08:30 น.)' },
         internet: { id: 'testInternetTodayBtn', action: 'checkMonthlyInternetRenewal', label: '📶 ตรวจและส่งแจ้งเตือนต่อเน็ตวันนี้' }
       };
       const cfg = btnMap[mode];
@@ -2534,11 +2557,21 @@
       if (resultEl) resultEl.innerHTML = '';
 
       try {
-        const res = await callApi(cfg.action, mode === 'internet' ? { forceImmediate: true } : {});
+        let payload = {};
+        if (mode === 'internet') {
+          payload = { forceImmediate: true };
+        } else if (mode === 'eom') {
+          const target = getActiveSalaryTargetYearMonth();
+          payload = { year: target.year, monthIndex0: target.monthIndex0 };
+        }
+        const res = await callApi(cfg.action, payload);
         const msg = (res && res.message) ? res.message : 'ดำเนินการเรียบร้อย';
         const css = (res && res.sent) ? 'alert-success' : 'alert-info';
+        const previewHtml = (res && res.preview)
+          ? `<pre class="mt-1 mb-0 p-2 bg-white border rounded text-dark" style="font-size:0.72rem; white-space:pre-wrap; font-family:inherit;">${escapeHtml(res.preview)}</pre>`
+          : '';
         if (resultEl) {
-          resultEl.innerHTML = `<div class="alert ${css} py-1 px-2 mb-0">${escapeHtml(msg)}</div>`;
+          resultEl.innerHTML = `<div class="alert ${css} py-1 px-2 mb-0">${escapeHtml(msg)}${previewHtml}</div>`;
         }
       } catch (err) {
         if (resultEl) {
@@ -3112,6 +3145,41 @@
       });
     }
 
+    function isReferVipStaff(staff) {
+      if (!staff) return false;
+      const text = `${staff.name || ''} ${staff.dept || ''} ${staff.empId || ''}`.toLowerCase();
+      return text.includes('refer') || text.includes('vip');
+    }
+
+    function findPrimarySuzaOpdEmpId(staffList) {
+      const list = staffList || [];
+      const opdMatch = list.find(s => {
+        const name = String(s.name || '');
+        const dept = String(s.dept || '').toLowerCase();
+        return name.includes('ซูซา') && !isReferVipStaff(s) && dept.includes('opd');
+      });
+      if (opdMatch) return opdMatch.empId;
+      const anyNonRefer = list.find(s => String(s.name || '').includes('ซูซา') && !isReferVipStaff(s));
+      if (anyNonRefer) return anyNonRefer.empId;
+      const anySuza = list.find(s => String(s.name || '').includes('ซูซา'));
+      return anySuza ? anySuza.empId : null;
+    }
+
+    function toggleStaffCardDetails(safeId) {
+      const el = document.getElementById(`staffDetails_${safeId}`);
+      const arrow = document.getElementById(`staffArrow_${safeId}`);
+      if (!el) return;
+      const isOpen = el.classList.contains('show');
+      const collapseInst = bootstrap.Collapse.getOrCreateInstance(el, { toggle: false });
+      if (isOpen) {
+        collapseInst.hide();
+        if (arrow) arrow.innerText = '▼';
+      } else {
+        collapseInst.show();
+        if (arrow) arrow.innerText = '▲';
+      }
+    }
+
     function renderDashboard() {
       const selectedMonth = document.getElementById('filterMonth').value;
       const schedules = globalData.schedules || [];
@@ -3125,8 +3193,16 @@
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
+      const staffByIdMap = {};
+      staffList.forEach(s => {
+        staffByIdMap[s.empId] = s;
+      });
+      const primarySuzaEmpId = findPrimarySuzaOpdEmpId(staffList);
+
       let staffStats = {};
       staffList.forEach(staff => {
+        // ซ่อน/ลบการ์ดซูซาณีย์ refer vip แยกต่างหาก แล้วรวมเวรไปอยู่ในการ์ด ซูซาณีย์ แตบาตู OPD
+        if (isReferVipStaff(staff)) return;
         staffStats[staff.empId] = {
           name: staff.name,
           dept: staff.dept,
@@ -3136,6 +3212,8 @@
           upcomingAfternoon: 0,
           completedMoney: 0,
           upcomingMoney: 0,
+          referCompleted: 0,
+          referUpcoming: 0,
           vacationLeave: 0,
           sickLeave: 0,
           businessLeave: 0
@@ -3152,29 +3230,40 @@
         const isBusiness = item.shift && item.shift.includes('ลากิจ');
         const isLeave = isVacation || isSick || isBusiness;
 
-        if (!isLeave && rate === 0 && item.shift) {
+        const origStaff = staffByIdMap[item.empId];
+        const nameAndDeptLower = `${item.empName || ''} ${item.dept || ''}`.toLowerCase();
+        const isFromReferVipStaff = isReferVipStaff(origStaff) || (nameAndDeptLower.includes('refer') || nameAndDeptLower.includes('vip'));
+        const isReferShift = item.shift && /refer/i.test(item.shift);
+        const isReferVipEntry = isFromReferVipStaff || isReferShift;
+
+        let targetEmpId = item.empId;
+        if (isFromReferVipStaff && primarySuzaEmpId) {
+          targetEmpId = primarySuzaEmpId;
+        }
+
+        if (!isLeave && !isReferVipEntry && rate === 0 && item.shift) {
           if ((item.shift.includes('เวรเช้า') && item.shift.includes('800')) || item.shift.includes('เวรเช้าบ่าย')) {
             rate = 800;
           } else if (item.shift.includes('เวรเช้า') || item.shift.includes('เวรบ่ายครึ่ง') || item.shift.includes('เวรบ่าย')) {
             rate = 400;
-          } else if (item.shift.includes('Refer')) {
-            rate = 0;
           }
         }
 
         const isMorning = item.shift && item.shift.includes('เช้า');
         const isDoubleShift = item.shift && item.shift.includes('เวรเช้าบ่าย');
 
-        if (!staffStats[item.empId]) {
-          staffStats[item.empId] = {
-            name: item.empName || item.empId,
-            dept: '',
+        if (!staffStats[targetEmpId]) {
+          staffStats[targetEmpId] = {
+            name: item.empName || targetEmpId,
+            dept: item.dept || '',
             completedMorning: 0,
             completedAfternoon: 0,
             upcomingMorning: 0,
             upcomingAfternoon: 0,
             completedMoney: 0,
             upcomingMoney: 0,
+            referCompleted: 0,
+            referUpcoming: 0,
             vacationLeave: 0,
             sickLeave: 0,
             businessLeave: 0
@@ -3182,29 +3271,36 @@
         }
 
         if (isVacation) {
-          staffStats[item.empId].vacationLeave++;
+          staffStats[targetEmpId].vacationLeave++;
         } else if (isSick) {
-          staffStats[item.empId].sickLeave++;
+          staffStats[targetEmpId].sickLeave++;
         } else if (isBusiness) {
-          staffStats[item.empId].businessLeave++;
+          staffStats[targetEmpId].businessLeave++;
+        } else if (isReferVipEntry) {
+          // เวร Refer VIP เก็บแยกในรายละเอียดของ ซูซาณีย์ OPD ไม่นับรวมกับยอดเวรหน้าการ์ด
+          if (dutyDate.getTime() <= today.getTime()) {
+            staffStats[targetEmpId].referCompleted++;
+          } else {
+            staffStats[targetEmpId].referUpcoming++;
+          }
         } else if (dutyDate.getTime() <= today.getTime()) {
           if (isDoubleShift) {
-            staffStats[item.empId].completedMorning++;
-            staffStats[item.empId].completedAfternoon++;
+            staffStats[targetEmpId].completedMorning++;
+            staffStats[targetEmpId].completedAfternoon++;
           } else {
-            if (isMorning) staffStats[item.empId].completedMorning++;
-            else staffStats[item.empId].completedAfternoon++;
+            if (isMorning) staffStats[targetEmpId].completedMorning++;
+            else staffStats[targetEmpId].completedAfternoon++;
           }
-          staffStats[item.empId].completedMoney += rate;
+          staffStats[targetEmpId].completedMoney += rate;
         } else {
           if (isDoubleShift) {
-            staffStats[item.empId].upcomingMorning++;
-            staffStats[item.empId].upcomingAfternoon++;
+            staffStats[targetEmpId].upcomingMorning++;
+            staffStats[targetEmpId].upcomingAfternoon++;
           } else {
-            if (isMorning) staffStats[item.empId].upcomingMorning++;
-            else staffStats[item.empId].upcomingAfternoon++;
+            if (isMorning) staffStats[targetEmpId].upcomingMorning++;
+            else staffStats[targetEmpId].upcomingAfternoon++;
           }
-          staffStats[item.empId].upcomingMoney += rate;
+          staffStats[targetEmpId].upcomingMoney += rate;
         }
       });
 
@@ -3218,11 +3314,16 @@
         let uTotal = stat.upcomingMorning + stat.upcomingAfternoon;
         let totalStaffShifts = cTotal + uTotal;
         let totalStaffMoney = stat.completedMoney + stat.upcomingMoney;
+        let referTotal = (stat.referCompleted || 0) + (stat.referUpcoming || 0);
         const safeId = escapeHtml(empId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const showReferRow = (empId === primarySuzaEmpId) || (referTotal > 0);
+        const referRowHtml = showReferRow
+          ? `<div class="mb-1"><span class="fw-semibold" style="color: #6B21A8;">🚑 เวร Refer VIP: ${referTotal} เวร (อยู่แล้ว:${stat.referCompleted}|ยังไม่ถึง:${stat.referUpcoming})</span></div>`
+          : '';
 
         hasStaffData = true;
         summaryContainer.innerHTML += `
-          <div class="p-2 staff-card mb-2" style="border-radius: 12px;">
+          <div class="p-2 staff-card mb-2" style="border-radius: 12px; cursor: pointer;" onclick="toggleStaffCardDetails('${safeId}')">
             <div class="d-flex justify-content-between align-items-center">
               <div>
                 <strong>${escapeHtml(stat.name)}</strong> <small class="text-muted">(${escapeHtml(stat.dept || 'พนักงาน')})</small>
@@ -3233,10 +3334,10 @@
             </div>
 
             <div class="mt-2 pt-1 border-top">
-              <a data-bs-toggle="collapse" href="#staffDetails_${safeId}" role="button" aria-expanded="false" class="text-decoration-none d-flex justify-content-between align-items-center theme-accent-text" style="font-size: 0.75rem; font-weight: 500;">
+              <div class="d-flex justify-content-between align-items-center theme-accent-text" style="font-size: 0.75rem; font-weight: 500;">
                 <span>📊 รายละเอียดเวรและวันลา</span>
-                <span>▼</span>
-              </a>
+                <span id="staffArrow_${safeId}">▼</span>
+              </div>
               <div class="collapse mt-2" id="staffDetails_${safeId}">
                 <div class="p-2 bg-white rounded border" style="font-size: 0.75rem;">
                   <div class="mb-1">
@@ -3245,6 +3346,7 @@
                   <div class="mb-1">
                     <span class="text-primary fw-semibold">⏳ ยังไม่ถึง: ${uTotal} เวร (เช้า:${stat.upcomingMorning}|บ่าย:${stat.upcomingAfternoon}) - ${stat.upcomingMoney.toLocaleString()} ฿</span>
                   </div>
+                  ${referRowHtml}
                   <div class="pt-1 border-top text-muted">
                     <span>🏖️ ลาพักผ่อน: ${stat.vacationLeave} วัน</span> |
                     <span>🤒 ลาป่วย: ${stat.sickLeave} วัน</span> |
